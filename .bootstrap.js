@@ -77,16 +77,7 @@ function updateWranglerJsonc() {
 }
 
 function runSetupCommands() {
-    const commands = [
-    "bun add tesseract.js@^5.1.1",
-    "bun add react-dropzone@^14.2.3",
-    "bun add jspdf@^2.5.1",
-    "bun add pdfjs-dist@^4.0.379",
-    "bun install pdfjs-dist@^4.0.0",
-    "bun install framer-motion lucide-react clsx tailwind-merge",
-    "bun install recharts",
-    "bun install sonner"
-];
+    const commands = [];
     
     if (commands.length === 0) {
         console.log('⊘ No setup commands to run');
