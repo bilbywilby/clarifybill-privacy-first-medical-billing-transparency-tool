@@ -5,7 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Upload, FileText, Clipboard, Loader2, FileType, ShieldCheck, Zap } from 'lucide-react';
+import { Upload, FileText, Clipboard, Loader2, FileType, ShieldCheck, Zap, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 interface UploadZoneProps {
@@ -118,9 +118,9 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
                   disabled={isLoading}
                 />
                 <div className="absolute bottom-2 right-2 flex gap-2">
-                   <Button 
-                    variant="ghost" 
-                    size="sm" 
+                   <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={loadSample}
                     className="h-7 text-[10px] font-bold uppercase tracking-wider"
                     disabled={isLoading}

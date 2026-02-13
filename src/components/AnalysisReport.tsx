@@ -11,6 +11,7 @@ import { RegulatoryInsights } from './RegulatoryInsights';
 import { AnalysisCharts } from './AnalysisCharts';
 import { jsPDF } from 'jspdf';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 interface AnalysisReportProps {
   data: AnalysisResult;
   onReset: () => void;
@@ -33,8 +34,8 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
     return data.findings.filter(f => {
       const passesVariance = f.diffPercent >= varianceFilter[0];
       if (!categoryFilter) return passesVariance;
-      const cat = f.code.startsWith('99') ? 'E/M Visits' : 
-                  f.code.startsWith('8') ? 'Laboratory' : 
+      const cat = f.code.startsWith('99') ? 'E/M Visits' :
+                  f.code.startsWith('8') ? 'Laboratory' :
                   f.code.startsWith('7') ? 'Imaging' : 'Specialized';
       return passesVariance && cat === categoryFilter;
     });
@@ -64,9 +65,8 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
       data.findings.forEach((f, i) => {
         if (y > 270) { doc.addPage(); y = 20; }
         doc.setFontSize(10);
-        const status = f.diffPercent > 20 ? "!! HIGH VARIANCE" : "NORMAL";
         doc.text(`${i+1}. [${f.code}] ${f.foundDescription.substring(0, 40)}...`, 20, y);
-        doc.text(`$${f.chargedAmount.toFixed(2)} (${f.diffPercent.toFixed(0)}% Var)`, 150, y);
+        doc.text(`${f.chargedAmount.toFixed(2)} (${f.diffPercent.toFixed(0)}% Var)`, 150, y);
         y += 7;
       });
       y += 15;
@@ -114,7 +114,7 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
           <Button variant="outline" onClick={onReset} className="flex-1 md:flex-none">
             <RotateCcw className="w-4 h-4 mr-2" /> New Audit
           </Button>
-          <Button onClick={exportPDF} className="flex-1 md:flex-none bg-primary hover:bg-primary/90">
+          <Button onClick={exportPDF} className="flex-1 md:flex-none bg-primary hover:bg-primary/90 text-primary-foreground">
             <Download className="w-4 h-4 mr-2" /> Export Audit
           </Button>
         </div>
@@ -127,7 +127,7 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
         <TabsContent value="visuals" className="space-y-8">
           <AnalysisCharts data={data} />
           {data.jurisdiction === 'PA' && <RegulatoryInsights anomalies={anomalies} />}
-          {!data.jurisdiction && (
+          {data.jurisdiction !== 'PA' && (
             <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg flex gap-3 text-blue-800">
               <Info className="w-5 h-5 shrink-0" />
               <p className="text-sm">Switch to <strong>PA Mode</strong> in the header for specialized Pennsylvania Insurance Department regulatory analysis.</p>
@@ -152,7 +152,7 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
                   />
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Badge 
+                  <Badge
                     variant={categoryFilter === null ? "default" : "outline"}
                     className="cursor-pointer px-3 py-1"
                     onClick={() => setCategoryFilter(null)}
@@ -160,7 +160,7 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
                     All Categories
                   </Badge>
                   {categories.map(cat => (
-                    <Badge 
+                    <Badge
                       key={cat}
                       variant={categoryFilter === cat ? "default" : "outline"}
                       className="cursor-pointer px-3 py-1"
@@ -207,7 +207,7 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
                       <div className="text-right shrink-0">
                         <p className="text-2xl font-black tabular-nums">${item.chargedAmount.toFixed(2)}</p>
                         <p className={cn(
-                          "text-xs font-bold flex items-center justify-end gap-1", 
+                          "text-xs font-bold flex items-center justify-end gap-1",
                           item.diffPercent > 20 ? "text-destructive" : "text-emerald-600"
                         )}>
                           {item.diffPercent > 20 ? <AlertTriangle className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
