@@ -1,3 +1,4 @@
+import { evaluateRules, RuleViolation, calculateAuditScore } from './rules-engine';
 export const EDUCATIONAL_DISCLAIMER = `ClarifyBill is an educational tool, not a professional medical billing or legal service.
 The analysis provided is based on public benchmark data and regex-based PII redaction.
 It may not be 100% accurate. Do not use this tool as your sole source of truth for medical disputes.
@@ -8,7 +9,7 @@ export interface BenchmarkItem {
   code: string;
   description: string;
   avgCost: number;
-  paMarketplaceAvg?: number; // Pennie / PID Filing derived average
+  paMarketplaceAvg?: number;
 }
 export const MEDICARE_REFERENCE: BenchmarkItem[] = [
   { code: '99213', description: 'Office outpatient visit, 20-29 min', avgCost: 92.00, paMarketplaceAvg: 115.00 },
@@ -45,54 +46,48 @@ export interface AnalysisResult {
   totalCharged: number;
   totalBenchmark: number;
   jurisdiction: 'US' | 'PA';
+  auditScore: number;
+  violations: RuleViolation[];
+  reportHash: string;
 }
 export function redactPII(text: string): string {
   let redacted = text;
-  // SERFF Actuarial Filing IDs (e.g., ABCD-123456789)
   redacted = redacted.replace(/\b[A-Z]{4}-\d{9}\b/g, '[SERFF ID REDACTED]');
-  // SSN
   redacted = redacted.replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[SSN REDACTED]');
-  // Credit Card
   redacted = redacted.replace(/\b(?:\d[ -]*?){13,16}\b/g, '[CARD REDACTED]');
-  // Dates
   redacted = redacted.replace(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g, '[DATE REDACTED]');
-  // Names (Capitalized pairs)
   redacted = redacted.replace(/\b[A-Z][a-z]+ [A-Z][a-z]+\b/g, '[NAME REDACTED]');
-  // Addresses
   redacted = redacted.replace(/\b\d+\s[A-Z][a-zA-Z]+\s(Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr)\b/gi, '[ADDRESS REDACTED]');
-  // MRN / Patient ID
   redacted = redacted.replace(/(Patient|Member|MRN|Claim)\s*ID:\s*[\w-]+/gi, '[ID REDACTED]');
-  // NPI (10-digit)
   redacted = redacted.replace(/\b\d{10}\b/g, '[NPI REDACTED]');
-  // Emails
+  redacted = redacted.replace(/\b\d{9}\b/g, '[TAX ID REDACTED]'); // Add TIN
   redacted = redacted.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[EMAIL REDACTED]');
-  // Phone
-  redacted = redacted.replace(/\b(?:\+?\d{1,3}[- ]?)?\(?\d{3}\)?[- ]?\d{3}[- ]?\d{4}\b/g, '[PHONE REDACTED]');
   return redacted;
 }
-function extractAmount(line: string): number {
-  // Enhanced pattern for table-like rows: CPT followed by spaces and a dollar amount
-  const amountMatch = line.match(/\$?\b(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)\b/);
-  if (amountMatch) {
-    return parseFloat(amountMatch[1].replace(/,/g, '')) || 0;
-  }
-  return 0;
+async function generateReportHash(text: string): Promise<string> {
+  const msgUint8 = new TextEncoder().encode(text);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 }
-export function analyzeCharges(redactedText: string, jurisdiction: 'US' | 'PA' = 'US'): AnalysisResult {
+function extractAmount(line: string): number {
+  const amountMatch = line.match(/\$?\b(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)\b/);
+  return amountMatch ? parseFloat(amountMatch[1].replace(/,/g, '')) || 0 : 0;
+}
+export async function analyzeCharges(redactedText: string, jurisdiction: 'US' | 'PA' = 'US'): Promise<AnalysisResult> {
   const lines = redactedText.split('\n');
   const findings: AnalysisFinding[] = [];
   let totalCharged = 0;
   let totalBenchmark = 0;
   lines.forEach(line => {
-    // Detect CPT codes (5 digits) or HCPCS (Letter + 4 digits)
     const codeMatch = line.match(/\b([A-Z0-9]{5})\b/i);
     if (codeMatch) {
       const code = codeMatch[1].toUpperCase();
       const benchmark = MEDICARE_REFERENCE.find(item => item.code === code) || null;
       if (benchmark || /^\d{5}$/.test(code)) {
         const charged = extractAmount(line);
-        const refCost = (jurisdiction === 'PA' && benchmark?.paMarketplaceAvg) 
-          ? benchmark.paMarketplaceAvg 
+        const refCost = (jurisdiction === 'PA' && benchmark?.paMarketplaceAvg)
+          ? benchmark.paMarketplaceAvg
           : (benchmark?.avgCost || 0);
         const diff = refCost > 0 ? ((charged - refCost) / refCost) * 100 : 0;
         const isAnomaly = jurisdiction === 'PA' && diff > 20;
@@ -111,11 +106,17 @@ export function analyzeCharges(redactedText: string, jurisdiction: 'US' | 'PA' =
       }
     }
   });
+  const violations = evaluateRules(findings);
+  const auditScore = calculateAuditScore(findings, violations);
+  const reportHash = await generateReportHash(redactedText + findings.length);
   return {
     redactedText,
     findings,
     totalCharged,
     totalBenchmark,
-    jurisdiction
+    jurisdiction,
+    auditScore,
+    violations,
+    reportHash
   };
 }

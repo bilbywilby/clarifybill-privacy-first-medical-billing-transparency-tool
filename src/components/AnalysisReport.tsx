@@ -2,10 +2,12 @@ import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
-import { Download, RotateCcw, ShieldCheck, TrendingUp, AlertTriangle, Info, PiggyBank, Gavel, FileText } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Slider } from '@/components/ui/slider';
+import { Download, RotateCcw, ShieldCheck, TrendingUp, FileText, PiggyBank, Search, ClipboardCheck } from 'lucide-react';
 import { AnalysisResult, ACT_102_CONTEXT } from '@/lib/privacy-engine';
 import { RegulatoryInsights } from './RegulatoryInsights';
+import { AnalysisCharts } from './AnalysisCharts';
 import { jsPDF } from 'jspdf';
 import { cn } from '@/lib/utils';
 interface AnalysisReportProps {
@@ -13,152 +15,140 @@ interface AnalysisReportProps {
   onReset: () => void;
 }
 export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
+  const [varianceFilter, setVarianceFilter] = useState([0]);
   const anomalies = useMemo(() => data.findings.filter(f => f.isAnomaly), [data.findings]);
+  const filteredFindings = useMemo(() => {
+    return data.findings.filter(f => f.diffPercent >= varianceFilter[0]);
+  }, [data.findings, varianceFilter]);
   const exportPDF = () => {
     try {
       const doc = new jsPDF();
       doc.setFontSize(20);
-      doc.text("ClarifyBill - Analysis Report", 20, 20);
+      doc.text("ClarifyBill Enterprise Audit", 20, 20);
       doc.setFontSize(10);
-      doc.text(`Strictly Confidential - ${data.jurisdiction === 'PA' ? 'PA Regulatory' : 'Educational'} Copy`, 20, 30);
-      doc.setFontSize(9);
-      doc.setTextColor(100);
-      const disclaimer = `Note: ${ACT_102_CONTEXT}. Generated on ${new Date().toLocaleDateString()}.`;
-      const splitText = doc.splitTextToSize(disclaimer, 170);
-      doc.text(splitText, 20, 40);
-      doc.setTextColor(0);
+      doc.text(`Fingerprint: ${data.reportHash} | Score: ${data.auditScore}/100`, 20, 30);
+      let y = 50;
       doc.setFontSize(14);
-      doc.text("Identified Charges & Benchmarks", 20, 60);
-      let y = 70;
-      data.findings.forEach((finding, i) => {
-        if (y > 260) { doc.addPage(); y = 20; }
+      doc.text("Summary of Findings", 20, y);
+      y += 10;
+      data.findings.forEach((f, i) => {
+        if (y > 270) { doc.addPage(); y = 20; }
         doc.setFontSize(10);
-        const refType = data.jurisdiction === 'PA' ? 'PA Pennie' : 'Medicare';
-        doc.text(`${i + 1}. Code: ${finding.code} - ${finding.foundDescription}`, 25, y);
-        y += 6;
-        doc.text(`   Charged: $${finding.chargedAmount.toFixed(2)} | ${refType}: $${(data.jurisdiction === 'PA' ? finding.benchmark?.paMarketplaceAvg : finding.benchmark?.avgCost || 0)?.toFixed(2)}`, 25, y);
-        if (finding.isAnomaly) {
-          y += 5;
-          doc.setTextColor(200, 0, 0);
-          doc.text(`   [ANOMALY] Discuss with PID - Charge exceeds PA average by ${finding.diffPercent.toFixed(0)}%`, 25, y);
-          doc.setTextColor(0);
-        }
-        y += 10;
+        doc.text(`${i+1}. ${f.code} - ${f.foundDescription}: $${f.chargedAmount.toFixed(2)}`, 25, y);
+        y += 7;
       });
-      doc.save(`ClarifyBill_${data.jurisdiction}_Analysis.pdf`);
+      y += 10;
+      doc.text("Provider Response Section", 20, y);
+      doc.setFontSize(8);
+      doc.text("The above charges have been identified for review under Act 102 guidelines.", 20, y+5);
+      doc.save(`ClarifyBill_Audit_${data.reportHash}.pdf`);
     } catch (err) {
-      console.error("PDF Export Error:", err);
+      console.error("Export Error:", err);
     }
   };
-  const savings = data.totalCharged - data.totalBenchmark;
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-fade-in pb-20">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-3xl font-bold flex items-center gap-3">
-            Analysis Dashboard 
-            <Badge variant="secondary" className={cn(data.jurisdiction === 'PA' ? "bg-teal-100 text-teal-800" : "bg-blue-100 text-blue-800")}>
-              {data.jurisdiction === 'PA' ? 'PA Regulatory Mode' : 'Standard Mode'}
-            </Badge>
+    <div className="max-w-6xl mx-auto space-y-8 animate-fade-in pb-20">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="space-y-1">
+          <h2 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+            Audit Overview
+            <Badge variant="outline" className="font-mono text-xs opacity-50">{data.reportHash}</Badge>
           </h2>
-          <p className="text-muted-foreground">Localized cost transparency report.</p>
+          <div className="flex gap-2">
+            <Badge className={cn(data.auditScore > 80 ? "bg-emerald-500" : "bg-amber-500")}>
+              Audit Score: {data.auditScore}/100
+            </Badge>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={onReset} className="gap-2">
-            <RotateCcw className="w-4 h-4" /> Reset
+        <div className="flex gap-2 w-full md:w-auto">
+          <Button variant="outline" onClick={onReset} className="flex-1 md:flex-none">
+            <RotateCcw className="w-4 h-4 mr-2" /> Reset Session
           </Button>
-          <Button onClick={exportPDF} className="gap-2 bg-primary">
-            <Download className="w-4 h-4" /> Export PDF
+          <Button onClick={exportPDF} className="flex-1 md:flex-none bg-primary">
+            <Download className="w-4 h-4 mr-2" /> Export Audit
           </Button>
         </div>
       </div>
-      {data.jurisdiction === 'PA' && <RegulatoryInsights anomalies={anomalies} />}
-      <Card className="bg-primary/5 border-primary/20">
-        <CardContent className="pt-6 flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-primary/10 rounded-full">
-              <PiggyBank className="w-6 h-6 text-primary" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Variance vs {data.jurisdiction === 'PA' ? 'PA Pennie' : 'Medicare'} Avg</p>
-              <h3 className={cn("text-2xl font-bold", savings > 0 ? "text-amber-600" : "text-emerald-600")}>
-                {savings > 0 ? `+${savings.toFixed(2)}` : `-${Math.abs(savings).toFixed(2)}`}
-              </h3>
-            </div>
-          </div>
-          <div className="p-3 bg-white dark:bg-slate-900 border rounded-lg flex items-center gap-2 text-sm text-muted-foreground">
-            <ShieldCheck className="w-4 h-4 text-emerald-500" />
-            Zero-persistence active. No data saved.
-          </div>
-        </CardContent>
-      </Card>
-      <div className="grid md:grid-cols-3 gap-6">
-        <Card className="md:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-xl flex items-center gap-2">
-              <FileText className="w-5 h-5" /> Detailed Line Items
-            </CardTitle>
-            <CardDescription>Mapped using localized billing ontologies.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {data.findings.length === 0 ? (
-              <div className="py-12 text-center text-muted-foreground">No codes identified.</div>
-            ) : (
-              data.findings.map((item, idx) => (
-                <div key={idx} className={cn(
-                  "p-4 rounded-xl border transition-all",
-                  item.isAnomaly ? "border-amber-200 bg-amber-50/20 shadow-sm" : "bg-card"
-                )}>
-                  <div className="flex justify-between items-start mb-2">
-                    <Badge variant="outline" className="font-mono text-primary border-primary/30">
-                      CPT {item.code}
-                    </Badge>
-                    <div className="text-right">
-                      <div className="text-sm font-bold">${item.chargedAmount.toFixed(2)}</div>
-                      <div className={cn(
-                        "text-[10px] font-medium flex items-center justify-end gap-1",
-                        item.diffPercent > 20 ? "text-destructive" : "text-emerald-600"
-                      )}>
-                        <TrendingUp className="w-3 h-3" />
-                        {item.diffPercent.toFixed(0)}% vs {data.jurisdiction === 'PA' ? 'PA Avg' : 'US Avg'}
-                      </div>
-                    </div>
+      <Tabs defaultValue="visuals" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 mb-8 max-w-md mx-auto">
+          <TabsTrigger value="visuals">Analytics</TabsTrigger>
+          <TabsTrigger value="details">Line Items</TabsTrigger>
+        </TabsList>
+        <TabsContent value="visuals" className="space-y-6">
+          <AnalysisCharts data={data} />
+          {data.jurisdiction === 'PA' && <RegulatoryInsights anomalies={anomalies} />}
+        </TabsContent>
+        <TabsContent value="details" className="space-y-6">
+          <Card className="border-muted-foreground/10 bg-muted/5">
+            <CardContent className="pt-6">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
+                <div className="w-full max-w-xs space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-xs font-medium">Variance Threshold</span>
+                    <span className="text-xs font-bold text-primary">{varianceFilter[0]}%</span>
                   </div>
-                  <h4 className="font-semibold text-sm">{item.foundDescription}</h4>
-                  {item.isAnomaly && (
-                    <div className="mt-3 flex items-center gap-1.5 text-[10px] font-bold text-amber-700 bg-amber-100/50 w-fit px-2 py-0.5 rounded uppercase">
-                      <Gavel className="w-3 h-3" /> Discuss with PID
-                    </div>
-                  )}
+                  <Slider
+                    value={varianceFilter}
+                    onValueChange={setVarianceFilter}
+                    max={100}
+                    step={5}
+                  />
                 </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Sanitization Engine</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-[10px] text-muted-foreground mb-3 font-mono">ENCRYPTED_PREVIEW_REDACTED</p>
-              <div className="bg-muted p-2 rounded text-[10px] font-mono break-words line-clamp-6 opacity-60">
-                [TEXT FULLY REDACTED - PRIVACY COMPLIANT]...
+                <div className="flex gap-4">
+                  <div className="text-center">
+                    <p className="text-[10px] uppercase font-bold text-muted-foreground">Findings</p>
+                    <p className="text-lg font-black">{filteredFindings.length}</p>
+                  </div>
+                  <Separator orientation="vertical" className="h-8" />
+                  <div className="text-center">
+                    <p className="text-[10px] uppercase font-bold text-muted-foreground">Violations</p>
+                    <p className="text-lg font-black text-amber-600">{data.violations.length}</p>
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
-          <Card className="bg-secondary/20">
-            <CardContent className="pt-6 space-y-2">
-              <p className="text-xs font-bold flex items-center gap-1">
-                <Info className="w-3 h-3" /> Regulatory Notice
-              </p>
-              <p className="text-[10px] leading-relaxed text-muted-foreground">
-                PA marketplace data is refreshed quarterly from PID public data sets. Medicare data uses the most recent MPFS RVU files.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+          <div className="grid md:grid-cols-3 gap-6">
+            <div className="md:col-span-2 space-y-4">
+              {filteredFindings.map((item, idx) => (
+                <Card key={idx} className={cn(item.isAnomaly ? "border-amber-200" : "")}>
+                  <CardContent className="pt-6">
+                    <div className="flex justify-between items-start mb-2">
+                      <div className="space-y-1">
+                        <Badge variant="secondary">CPT {item.code}</Badge>
+                        <h4 className="font-bold text-sm">{item.foundDescription}</h4>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-lg font-black">${item.chargedAmount.toFixed(2)}</p>
+                        <p className={cn("text-xs font-bold", item.diffPercent > 20 ? "text-destructive" : "text-emerald-600")}>
+                          +{item.diffPercent.toFixed(0)}% Variance
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-sm">Audit Rules Applied</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {data.violations.length > 0 ? data.violations.map((v, i) => (
+                    <div key={i} className="text-xs p-2 border rounded bg-muted/50">
+                      <p className="font-bold text-amber-700">{v.description}</p>
+                      <p className="text-muted-foreground mt-1">{v.remediation}</p>
+                    </div>
+                  )) : (
+                    <p className="text-xs text-muted-foreground text-center py-4 italic">No critical rule violations detected.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
