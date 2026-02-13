@@ -1,6 +1,6 @@
 # Clarify Bill
 
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/bilbywilby/clarifybill-privacy-first-medical-billing-transparency-tool)
 
 A modern full-stack application built on Cloudflare Workers and Pages, featuring a React frontend with shadcn/ui components and a Hono-powered API backend. Designed for rapid development, seamless deployment, and scalability.
 
@@ -115,7 +115,7 @@ Alternatively:
 1. Build: `bun build`
 2. Deploy manually: `wrangler deploy`
 
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/bilbywilby/clarifybill-privacy-first-medical-billing-transparency-tool)
 
 **Custom Domain**: Configure in Cloudflare dashboard under Pages/Workers.
 
