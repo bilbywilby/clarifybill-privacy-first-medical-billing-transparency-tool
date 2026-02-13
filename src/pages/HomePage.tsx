@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { Shield, Lock, FileSearch, History, Database, Info, ShieldCheck, Sparkles } from 'lucide-react';
+import { History, Lock, Database, Sparkles } from 'lucide-react';
 import { DisclaimerGate } from '@/components/DisclaimerGate';
 import { UploadZone } from '@/components/UploadZone';
 import { AnalysisReport } from '@/components/AnalysisReport';
@@ -15,6 +15,7 @@ import { redactPII, analyzeCharges, AnalysisResult } from '@/lib/privacy-engine'
 import { extractTextFromImage } from '@/lib/ocr-service';
 import { extractTextFromPDF } from '@/lib/pdf-service';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { HuskyLogo } from '@/components/HuskyLogo';
 type AppStep = 'gate' | 'input' | 'processing' | 'results';
 export function HomePage() {
   const [step, setStep] = useState<AppStep>('gate');
@@ -27,32 +28,32 @@ export function HomePage() {
     if (!file) return;
     setStep('processing');
     setProgress(5);
-    setSubStatus('Initializing Wasm Audit Engine...');
+    setSubStatus('Husky Engine Initializing...');
     try {
       let rawText = '';
       if (file.type === 'application/pdf') {
         const res = await extractTextFromPDF(file, (p) => {
           setProgress(5 + p * 35);
-          setSubStatus(`Enterprise PDF Extraction (${Math.round(p * 100)}%)...`);
+          setSubStatus(`Husky PDF Extraction (${Math.round(p * 100)}%)...`);
         });
         rawText = res.text;
       } else {
         rawText = await extractTextFromImage(file, (p) => {
           setProgress(5 + p * 35);
-          setSubStatus('Local OCR Scan (Tesseract.js)...');
+          setSubStatus('Scanning Document (OCR)...');
         });
       }
-      setSubStatus('Hardened PII Redaction...');
+      setSubStatus('Redacting Private Information...');
       setProgress(50);
       const redacted = redactPII(rawText);
-      setSubStatus('Applying 2024-25 Actuarial Rules...');
+      setSubStatus('Analyzing Against Benchmarks...');
       setProgress(75);
       const results = await analyzeCharges(redacted, jurisdiction);
       setProgress(100);
       setAnalysis(results);
       setSessionHistory(prev => [results, ...prev].slice(0, 10));
       setStep('results');
-      toast.success('Audit Complete', { description: 'Range-based analysis and letters generated.' });
+      toast.success('Audit Complete', { description: 'Husky has found potential savings.' });
     } catch (error) {
       console.error('Processing Error:', error);
       toast.error('Audit Failed', { description: error instanceof Error ? error.message : 'Processing Error' });
@@ -77,11 +78,11 @@ export function HomePage() {
           <header className="flex items-center justify-between mb-12 border-b pb-8">
             <div className="flex items-center gap-3">
               <div className="bg-primary text-white p-2 rounded-xl shadow-lg">
-                <Shield className="w-6 h-6" />
+                <HuskyLogo size={32} className="text-white" />
               </div>
               <div>
                 <h1 className="font-bold text-2xl tracking-tight leading-none text-foreground">ClarifyBill</h1>
-                <p className="text-[10px] text-muted-foreground mt-1 uppercase tracking-widest font-bold">Regulatory Compliance Suite</p>
+                <p className="text-[10px] text-muted-foreground mt-1 uppercase tracking-widest font-bold">Privacy-First Husky Audit</p>
               </div>
             </div>
             <div className="flex items-center gap-4">
@@ -98,7 +99,7 @@ export function HomePage() {
                     </div>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p className="text-xs">PA Mode uses Act 102 compliance rules and PID marketplace averages.</p>
+                    <p className="text-xs">PA Mode uses Act 102 compliance and PID data.</p>
                   </TooltipContent>
                 </Tooltip>
               </div>
@@ -110,20 +111,20 @@ export function HomePage() {
                   </Button>
                 </SheetTrigger>
                 <SheetContent>
-                  <SheetHeader><SheetTitle>Local History</SheetTitle></SheetHeader>
+                  <SheetHeader><SheetTitle>Audit History</SheetTitle></SheetHeader>
                   <div className="mt-8 space-y-2">
                     {sessionHistory.length > 0 ? (
                       sessionHistory.map((h, i) => (
                         <button key={i} onClick={() => { setAnalysis(h); setStep('results'); }} className="w-full text-left p-3 border rounded-lg hover:bg-muted transition-colors">
-                          <p className="text-xs font-bold truncate">Audit: {h.reportHash}</p>
+                          <p className="text-xs font-bold truncate">Hash: {h.reportHash}</p>
                           <p className="text-[10px] text-muted-foreground">{h.findings.length} Items • {h.jurisdiction}</p>
                         </button>
                       ))
                     ) : (
-                      <p className="text-sm text-muted-foreground text-center py-4">No recent audits found in memory.</p>
+                      <p className="text-sm text-muted-foreground text-center py-4">No recent audits in memory.</p>
                     )}
                     {sessionHistory.length > 0 && (
-                      <Button variant="destructive" size="sm" className="w-full mt-4" onClick={clearSession}>Wipe Memory</Button>
+                      <Button variant="destructive" size="sm" className="w-full mt-4" onClick={clearSession}>Clear Memory</Button>
                     )}
                   </div>
                 </SheetContent>
@@ -137,12 +138,12 @@ export function HomePage() {
               <div className="space-y-12 animate-fade-in">
                 <div className="text-center space-y-4 max-w-3xl mx-auto">
                   <Badge variant="outline" className="text-primary border-primary/20 bg-primary/5 px-4 py-1 rounded-full gap-2">
-                    <Sparkles className="w-3 h-3" /> New: Automated Appeal Letter Generator
+                    <HuskyLogo size={12} className="text-primary" /> Husky 2.0: Now with PA Act 102 Support
                   </Badge>
                   <h2 className="text-4xl md:text-5xl font-black tracking-tighter text-foreground">
-                    Audit Your Medical Bill <span className="text-primary">In Private.</span>
+                    Audit Your Bill <span className="text-primary">In Private.</span>
                   </h2>
-                  <p className="text-lg text-muted-foreground">Using 2024-2025 Medicare & PA-specific actuarial benchmarks. No data ever leaves your device.</p>
+                  <p className="text-lg text-muted-foreground">The friendly Husky engine benchmarks your charges against 2024-25 Medicare & PID data locally.</p>
                 </div>
                 <UploadZone
                   onFileUpload={handleFileUpload}
@@ -155,13 +156,15 @@ export function HomePage() {
               <div className="flex flex-col items-center justify-center min-h-[40vh] space-y-6 max-w-md mx-auto">
                 <div className="w-full text-center space-y-6">
                   <div className="relative inline-block">
-                    <Database className="w-16 h-16 text-primary/10" />
-                    <Lock className="absolute inset-0 m-auto w-6 h-6 text-primary animate-pulse" />
+                    <HuskyLogo size={64} className="text-primary/20" />
+                    <div className="absolute inset-0 m-auto flex items-center justify-center">
+                       <Lock className="w-6 h-6 text-primary animate-pulse" />
+                    </div>
                   </div>
                   <Progress value={progress} className="h-2" />
                   <div>
                     <p className="text-sm font-bold text-foreground">{subStatus}</p>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-1">Encrypted Memory Pipeline</p>
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-1">Husky Privacy Protection Active</p>
                   </div>
                 </div>
               </div>
@@ -171,11 +174,14 @@ export function HomePage() {
         </div>
       </TooltipProvider>
       <footer className="border-t py-12 text-center bg-muted/5 mt-auto">
+        <div className="flex justify-center mb-4">
+          <HuskyLogo size={24} className="opacity-40" />
+        </div>
         <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest">
-          Zero Data Persistence • 2024-25 Benchmark Data • Client-Side Only
+          Zero Persistence • Client-Side Husky Audit • 2024-25 Data
         </p>
         <p className="text-[10px] text-muted-foreground/40 mt-2">
-          ClarifyBill uses memory-only processing. All data is purged on browser refresh.
+          ClarifyBill uses browser-only memory. All data is purged on exit.
         </p>
       </footer>
       <Toaster richColors position="top-center" />

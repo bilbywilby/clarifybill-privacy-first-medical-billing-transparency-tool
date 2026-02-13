@@ -5,9 +5,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Upload, FileText, Clipboard, Loader2, FileType, ShieldCheck, Zap, Lock } from 'lucide-react';
+import { Upload, FileText, Clipboard, Loader2, FileType, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { HuskyLogo } from '@/components/HuskyLogo';
 interface UploadZoneProps {
   onFileUpload: (file: File) => void;
   onTextSubmit: (text: string) => void;
@@ -30,9 +31,9 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
     if (fileRejections.length > 0) {
       const rejection = fileRejections[0];
       if (rejection.file.size > MAX_FILE_SIZE) {
-        toast.error('File too large', { description: 'Maximum file size is 15MB for browser processing.' });
+        toast.error('File too large', { description: 'Max 15MB allowed.' });
       } else {
-        toast.error('Unsupported format', { description: 'Please provide a PDF, JPEG, or PNG.' });
+        toast.error('Unsupported format', { description: 'Use PDF, JPEG, or PNG.' });
       }
       return;
     }
@@ -52,7 +53,7 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
   });
   const loadSample = () => {
     setPastedText(SAMPLE_BILL);
-    toast.info('Sample Data Loaded', { description: 'Click "Analyze Text" to see the audit in action.' });
+    toast.info('Sample Data Loaded', { description: 'Click "Analyze Text" to see the Husky in action.' });
   };
   return (
     <div className="max-w-3xl mx-auto w-full animate-slide-up space-y-6">
@@ -80,38 +81,33 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
                 {isLoading ? (
                   <Loader2 className="w-10 h-10 text-primary animate-spin" />
                 ) : (
-                  <FileType className="w-10 h-10 text-primary" />
+                  <HuskyLogo size={40} className="text-primary" />
                 )}
               </div>
               <div className="space-y-2">
                 <p className="text-2xl font-black tracking-tight">
-                  {isLoading ? "Running Wasm Audit..." : "Upload Medical Bill"}
+                  {isLoading ? "Husky is Auditing..." : "Audit Your Bill Now"}
                 </p>
                 <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-                  Drag and drop your PDF or photos of your billing statement here.
+                  Drag and drop your PDF or photos of your statement. Husky will handle the rest.
                 </p>
               </div>
               {!isLoading && (
                 <div className="flex flex-col gap-4 items-center">
                   <Button variant="default" className="px-8 h-11 font-bold rounded-xl shadow-lg shadow-primary/20">
-                    Choose File
+                    Choose Document
                   </Button>
-                  <div className="flex gap-4">
-                    <Badge variant="secondary" className="bg-white/50 border text-[9px] font-bold uppercase py-1">PDF</Badge>
-                    <Badge variant="secondary" className="bg-white/50 border text-[9px] font-bold uppercase py-1">JPEG</Badge>
-                    <Badge variant="secondary" className="bg-white/50 border text-[9px] font-bold uppercase py-1">PNG</Badge>
-                  </div>
                 </div>
               )}
             </div>
           </div>
         </TabsContent>
         <TabsContent value="text">
-          <Card className="border-muted-foreground/20 overflow-hidden rounded-3xl">
+          <Card className="border-muted-foreground/20 overflow-hidden rounded-3xl shadow-soft">
             <CardContent className="pt-6 space-y-4">
               <div className="relative">
                 <Textarea
-                  placeholder="Paste billing line items, CPT codes, and amounts..."
+                  placeholder="Paste billing line items..."
                   className="min-h-[300px] resize-none focus-visible:ring-primary border-0 bg-transparent text-sm leading-relaxed"
                   value={pastedText}
                   onChange={(e) => setPastedText(e.target.value)}
@@ -127,9 +123,6 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
                    >
                     <Zap className="w-3 h-3 mr-1 text-amber-500" /> Load Sample
                    </Button>
-                   <div className="text-[10px] px-2 py-1 rounded bg-muted/80 text-muted-foreground border">
-                    {pastedText.length.toLocaleString()} chars
-                  </div>
                 </div>
               </div>
               <div className="flex justify-end">
@@ -138,7 +131,7 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
                   disabled={!pastedText.trim() || isLoading}
                   className="gap-2 rounded-xl font-bold px-8 h-11 shadow-lg shadow-primary/10"
                 >
-                  <FileText className="w-4 h-4" /> Run Enterprise Audit
+                  <HuskyLogo size={16} className="text-white" /> Start Husky Audit
                 </Button>
               </div>
             </CardContent>
@@ -147,20 +140,20 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
       </Tabs>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="p-4 bg-teal-50/50 dark:bg-teal-950/10 border border-teal-100 dark:border-teal-900 rounded-2xl flex gap-4">
-          <ShieldCheck className="w-6 h-6 text-teal-600 shrink-0" />
+          <HuskyLogo size={24} className="text-teal-600 shrink-0" />
           <div className="space-y-1">
-            <p className="text-xs font-bold text-teal-900 dark:text-teal-400">Browser-Local Analysis</p>
+            <p className="text-xs font-bold text-teal-900 dark:text-teal-400">Husky-Local Engine</p>
             <p className="text-[10px] leading-relaxed text-teal-700/80 dark:text-teal-500">
-              All OCR and regex-redaction occurs within your device's memory. No document data is transmitted to our servers or stored in the cloud.
+              All scanning and benchmark matching occurs in your local browser environment. Husky never sends your data to any remote cloud.
             </p>
           </div>
         </div>
         <div className="p-4 bg-muted/30 border rounded-2xl flex gap-4">
-          <Lock className="w-6 h-6 text-muted-foreground shrink-0" />
+          <HuskyLogo size={24} className="text-muted-foreground shrink-0 grayscale opacity-60" />
           <div className="space-y-1">
-            <p className="text-xs font-bold">Privacy-Preserving PII Removal</p>
+            <p className="text-xs font-bold">Privacy-Preserving PII Shield</p>
             <p className="text-[10px] leading-relaxed text-muted-foreground">
-              Automated heuristics detect and mask Names, SSNs, and IDs before the audit engine processes the medical line items.
+              Automated heuristics powered by our mascot's security logic redact Names, SSNs, and IDs before the audit results are generated.
             </p>
           </div>
         </div>
