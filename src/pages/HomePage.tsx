@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Shield, Lock, FileSearch, CheckCircle2, FileText } from 'lucide-react';
+import React, { useState, useCallback } from 'react';
+import { Shield, Lock, FileSearch, FileText } from 'lucide-react';
 import { DisclaimerGate } from '@/components/DisclaimerGate';
 import { UploadZone } from '@/components/UploadZone';
 import { AnalysisReport } from '@/components/AnalysisReport';
@@ -14,9 +14,11 @@ export function HomePage() {
   const [step, setStep] = useState<AppStep>('gate');
   const [progress, setProgress] = useState(0);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
-  const handleFileUpload = async (file: File) => {
+  const handleFileUpload = useCallback(async (file: File) => {
     setStep('processing');
     setProgress(0);
+    // Memory Management: Object URL for processing
+    const fileUrl = URL.createObjectURL(file);
     let rawText = '';
     try {
       if (file.type === 'application/pdf') {
@@ -26,20 +28,22 @@ export function HomePage() {
       }
       const redacted = redactPII(rawText);
       const results = analyzeCharges(redacted);
-      // Memory cleanup: explicitly null rawText variable
-      rawText = ''; 
+      // Cleanup
+      rawText = '';
+      URL.revokeObjectURL(fileUrl);
       setAnalysis(results);
       setStep('results');
       toast.success('Analysis complete');
     } catch (error) {
+      URL.revokeObjectURL(fileUrl);
       console.error(error);
       toast.error('Processing failed', {
         description: error instanceof Error ? error.message : 'Unknown error'
       });
       setStep('input');
     }
-  };
-  const handleTextSubmit = (text: string) => {
+  }, []);
+  const handleTextSubmit = useCallback((text: string) => {
     setStep('processing');
     setProgress(20);
     setTimeout(() => {
@@ -51,12 +55,13 @@ export function HomePage() {
       setStep('results');
       toast.success('Analysis complete');
     }, 600);
-  };
-  const reset = () => {
+  }, []);
+  const reset = useCallback(() => {
     setAnalysis(null);
     setStep('input');
     setProgress(0);
-  };
+    toast.info('Session Wiped', { description: 'All local analysis data has been cleared.' });
+  }, []);
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <header className="border-b bg-white/50 backdrop-blur-sm sticky top-0 z-50">
@@ -87,7 +92,7 @@ export function HomePage() {
                 Demystify Your <span className="text-primary">Medical Bill</span>
               </h1>
               <p className="text-lg text-muted-foreground">
-                Understand codes, compare with Medicare benchmarks, and protect your privacy—now supporting PDFs and electronic EOBs.
+                Understand codes, compare with Medicare benchmarks, and protect your privacy locally.
               </p>
             </div>
             <UploadZone
@@ -103,13 +108,13 @@ export function HomePage() {
                />
                <FeatureCard
                   icon={<FileSearch className="text-primary" />}
-                  title="Fuzzy Matching"
-                  desc="Handles OCR errors and misread characters to identify codes accurately."
+                  title="Cost Comparison"
+                  desc="Uses Medicare Physician Fee Schedule (MPFS) data for educational reference."
                />
                <FeatureCard
                   icon={<FileText className="text-primary" />}
-                  title="PDF & EOB Support"
-                  desc="Easily process digital Explanation of Benefits documents."
+                  title="PDF & Image Support"
+                  desc="Easily process scanned photos or digital Explanation of Benefits documents."
                />
             </div>
           </div>
@@ -123,8 +128,8 @@ export function HomePage() {
               </div>
               <Progress value={progress} className="h-3" />
             </div>
-            <p className="text-center text-muted-foreground animate-pulse">
-              Running OCR and PII sanitization algorithms locally in your browser memory.
+            <p className="text-center text-muted-foreground animate-pulse text-sm">
+              Running OCR and hardened PII sanitization locally in your browser memory.
             </p>
           </div>
         )}
@@ -138,7 +143,7 @@ export function HomePage() {
             &copy; {new Date().getFullYear()} ClarifyBill. Educational purpose only.
           </p>
           <p className="text-[10px] text-muted-foreground/60 max-w-xl mx-auto uppercase tracking-wider">
-            No server-side processing • Client-side encryption • Zero Persistence
+            No server-side processing • Local Regex Sanitization • Zero Persistence
           </p>
         </div>
       </footer>

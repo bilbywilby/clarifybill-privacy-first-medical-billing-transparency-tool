@@ -4,7 +4,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Upload, FileText, Clipboard, AlertCircle, Loader2, FileType } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Upload, FileText, Clipboard, AlertCircle, Loader2, FileType, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 interface UploadZoneProps {
@@ -13,6 +14,7 @@ interface UploadZoneProps {
   isLoading: boolean;
 }
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const CHAR_WARN_LIMIT = 10000;
 export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZoneProps) {
   const [pastedText, setPastedText] = useState('');
   const onDrop = useCallback((acceptedFiles: File[], fileRejections: any[]) => {
@@ -31,7 +33,7 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
   }, [onFileUpload]);
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: { 
+    accept: {
       'image/*': ['.jpeg', '.jpg', '.png'],
       'application/pdf': ['.pdf']
     },
@@ -77,9 +79,12 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
                 </p>
               </div>
               {!isLoading && (
-                <Button variant="outline" className="mt-2">
-                  Select File
-                </Button>
+                <div className="flex flex-col gap-4 items-center">
+                  <Button variant="outline" className="mt-2">Select File</Button>
+                  <Badge variant="secondary" className="gap-1 font-normal text-[10px]">
+                    <ShieldCheck className="w-3 h-3" /> In-Memory Analysis Only
+                  </Badge>
+                </div>
               )}
             </div>
           </div>
@@ -87,14 +92,25 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
         <TabsContent value="text">
           <Card className="border-muted-foreground/20">
             <CardContent className="pt-6 space-y-4">
-              <Textarea
-                placeholder="Paste the line items from your digital bill or portal here..."
-                className="min-h-[250px] resize-none focus-visible:ring-primary"
-                value={pastedText}
-                onChange={(e) => setPastedText(e.target.value)}
-                disabled={isLoading}
-              />
-              <div className="flex justify-end">
+              <div className="relative">
+                <Textarea
+                  placeholder="Paste the line items from your digital bill or portal here..."
+                  className="min-h-[250px] resize-none focus-visible:ring-primary"
+                  value={pastedText}
+                  onChange={(e) => setPastedText(e.target.value)}
+                  disabled={isLoading}
+                />
+                <div className={cn(
+                  "absolute bottom-2 right-2 text-[10px] px-2 py-1 rounded bg-muted/80",
+                  pastedText.length > CHAR_WARN_LIMIT ? "text-amber-600" : "text-muted-foreground"
+                )}>
+                  {pastedText.length.toLocaleString()} characters
+                </div>
+              </div>
+              <div className="flex justify-between items-center">
+                <div className="text-xs text-muted-foreground italic">
+                  {pastedText.length > CHAR_WARN_LIMIT && "Large input may take a few seconds."}
+                </div>
                 <Button
                   onClick={() => onTextSubmit(pastedText)}
                   disabled={!pastedText.trim() || isLoading}
@@ -109,7 +125,7 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
       </Tabs>
       <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
         <AlertCircle className="w-3 h-3" />
-        Processing happens 100% on your device. PDFs often yield more accurate results than photos.
+        Processing happens 100% on your device. Zero data is sent to our servers.
       </div>
     </div>
   );
