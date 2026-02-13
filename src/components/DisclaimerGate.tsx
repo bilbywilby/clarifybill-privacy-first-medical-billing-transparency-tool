@@ -3,9 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/componen
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Info } from 'lucide-react';
+import { ShieldAlert, Info } from 'lucide-react';
 import { EDUCATIONAL_DISCLAIMER } from '@/lib/privacy-engine';
-import { HuskyLogo } from '@/components/HuskyLogo';
 interface DisclaimerGateProps {
   onAccept: () => void;
 }
@@ -13,46 +12,46 @@ export function DisclaimerGate({ onAccept }: DisclaimerGateProps) {
   const [accepted, setAccepted] = useState(false);
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] animate-fade-in">
-      <Card className="max-w-2xl w-full border-primary/20 shadow-soft overflow-hidden">
-        <CardHeader className="text-center pt-10">
-          <div className="mx-auto w-16 h-16 bg-secondary/50 rounded-full flex items-center justify-center mb-4 border border-primary/10">
-            <HuskyLogo size={40} className="text-primary" />
+      <Card className="max-w-2xl w-full border-primary/20 shadow-soft">
+        <CardHeader className="text-center">
+          <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-4">
+            <ShieldAlert className="text-primary w-6 h-6" />
           </div>
           <CardTitle className="text-2xl font-bold">Privacy & Usage Disclaimer</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-6 px-8">
-          <Alert variant="default" className="bg-primary/5 border-primary/20">
-            <Info className="h-4 w-4 text-primary" />
-            <AlertTitle className="text-primary font-bold">Husky Security Standard</AlertTitle>
-            <AlertDescription className="text-xs">
-              This tool follows zero-persistence rules. Your bill never touches a server or cloud storage.
+        <CardContent className="space-y-6">
+          <Alert variant="default" className="bg-secondary/50 border-secondary">
+            <Info className="h-4 w-4" />
+            <AlertTitle>Zero Persistence Architecture</AlertTitle>
+            <AlertDescription>
+              All processing happens exclusively in your browser. No data is ever uploaded to any server.
             </AlertDescription>
           </Alert>
-          <div className="prose prose-sm dark:prose-invert text-muted-foreground whitespace-pre-wrap leading-relaxed italic text-[13px]">
+          <div className="prose prose-sm dark:prose-invert text-muted-foreground whitespace-pre-wrap leading-relaxed">
             {EDUCATIONAL_DISCLAIMER}
           </div>
-          <div className="flex items-start space-x-3 pt-4 p-4 bg-muted/30 rounded-xl">
-            <Checkbox
-              id="terms"
-              checked={accepted}
+          <div className="flex items-start space-x-3 pt-4">
+            <Checkbox 
+              id="terms" 
+              checked={accepted} 
               onCheckedChange={(checked) => setAccepted(checked === true)}
               className="mt-1"
             />
-            <label
-              htmlFor="terms"
-              className="text-sm font-medium leading-tight peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer text-foreground/80"
+            <label 
+              htmlFor="terms" 
+              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
             >
-              I understand this is an educational tool. I agree to the privacy terms and acknowledge this is not medical or legal advice.
+              I understand that this is an educational tool and does not constitute professional medical or legal advice.
             </label>
           </div>
         </CardContent>
-        <CardFooter className="flex justify-end border-t pt-6 px-8 pb-10">
-          <Button
-            disabled={!accepted}
+        <CardFooter className="flex justify-end border-t pt-6">
+          <Button 
+            disabled={!accepted} 
             onClick={onAccept}
-            className="w-full sm:w-auto px-12 h-12 text-lg font-bold rounded-xl shadow-lg shadow-primary/20 transition-all hover:scale-[1.02]"
+            className="w-full sm:w-auto px-10 h-11 text-lg font-semibold"
           >
-            Open Husky Workspace
+            Enter Secure Workspace
           </Button>
         </CardFooter>
       </Card>

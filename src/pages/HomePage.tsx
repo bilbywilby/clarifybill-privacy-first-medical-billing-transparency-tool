@@ -1,138 +1,150 @@
-// Home page of the app.
-// Currently a demo placeholder "please wait" screen.
-// Replace this file with your actual app UI. Do not delete it to use some other file as homepage. Simply replace the entire contents of this file.
-
-import { useEffect, useMemo, useState } from 'react'
-import { Sparkles } from 'lucide-react'
-
-import { ThemeToggle } from '@/components/ThemeToggle'
-import { HAS_TEMPLATE_DEMO, TemplateDemo } from '@/components/TemplateDemo'
-import { Button } from '@/components/ui/button'
-import { Toaster, toast } from '@/components/ui/sonner'
-
-function formatDuration(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000))
-  const m = Math.floor(total / 60)
-  const s = total % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
-}
-
+import React, { useState } from 'react';
+import { Shield, Lock, FileSearch, CheckCircle2 } from 'lucide-react';
+import { DisclaimerGate } from '@/components/DisclaimerGate';
+import { UploadZone } from '@/components/UploadZone';
+import { AnalysisReport } from '@/components/AnalysisReport';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { Toaster, toast } from '@/components/ui/sonner';
+import { Progress } from '@/components/ui/progress';
+import { redactPII, analyzeCharges, AnalysisResult } from '@/lib/privacy-engine';
+import { extractTextFromImage } from '@/lib/ocr-service';
+type AppStep = 'gate' | 'input' | 'processing' | 'results';
 export function HomePage() {
-  const [coins, setCoins] = useState(0)
-  const [isRunning, setIsRunning] = useState(false)
-  const [startedAt, setStartedAt] = useState<number | null>(null)
-  const [elapsedMs, setElapsedMs] = useState(0)
-
-  useEffect(() => {
-    if (!isRunning || startedAt === null) return
-
-    const t = setInterval(() => {
-      setElapsedMs(Date.now() - startedAt)
-    }, 250)
-
-    return () => clearInterval(t)
-  }, [isRunning, startedAt])
-
-  const formatted = useMemo(() => formatDuration(elapsedMs), [elapsedMs])
-
-  const onPleaseWait = () => {
-    setCoins((c) => c + 1)
-
-    if (!isRunning) {
-      // Resume from the current elapsed time
-      setStartedAt(Date.now() - elapsedMs)
-      setIsRunning(true)
-      toast.success('Building your app…', {
-        description: "Hang tight — we're setting everything up.",
-      })
-      return
+  const [step, setStep] = useState<AppStep>('gate');
+  const [progress, setProgress] = useState(0);
+  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  const handleFileUpload = async (file: File) => {
+    setStep('processing');
+    setProgress(0);
+    try {
+      const rawText = await extractTextFromImage(file, (p) => setProgress(p * 100));
+      const redacted = redactPII(rawText);
+      const results = analyzeCharges(redacted);
+      setAnalysis(results);
+      setStep('results');
+      toast.success('Analysis complete');
+    } catch (error) {
+      toast.error('Processing failed', {
+        description: error instanceof Error ? error.message : 'Unknown error'
+      });
+      setStep('input');
     }
-
-    setIsRunning(false)
-    toast.info('Still working…', {
-      description: 'You can come back in a moment.',
-    })
-  }
-
-  const onReset = () => {
-    setCoins(0)
-    setIsRunning(false)
-    setStartedAt(null)
-    setElapsedMs(0)
-    toast('Reset complete')
-  }
-
-  const onAddCoin = () => {
-    setCoins((c) => c + 1)
-    toast('Coin added')
-  }
-
+  };
+  const handleTextSubmit = (text: string) => {
+    setStep('processing');
+    setProgress(20);
+    setTimeout(() => {
+      const redacted = redactPII(text);
+      setProgress(60);
+      const results = analyzeCharges(redacted);
+      setAnalysis(results);
+      setProgress(100);
+      setStep('results');
+      toast.success('Analysis complete');
+    }, 600);
+  };
+  const reset = () => {
+    setAnalysis(null);
+    setStep('input');
+    setProgress(0);
+  };
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground p-4 overflow-hidden relative">
-      <ThemeToggle />
-      <div className="absolute inset-0 bg-gradient-rainbow opacity-10 dark:opacity-20 pointer-events-none" />
-
-      <div className="text-center space-y-8 relative z-10 animate-fade-in w-full">
-        <div className="flex justify-center">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-primary flex items-center justify-center shadow-primary floating">
-            <Sparkles className="w-8 h-8 text-white rotating" />
+    <div className="min-h-screen bg-background flex flex-col">
+      <header className="border-b bg-white/50 backdrop-blur-sm sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="bg-primary text-white p-1.5 rounded-lg">
+              <Shield className="w-5 h-5" />
+            </div>
+            <span className="font-bold text-xl tracking-tight text-foreground">Clarify<span className="text-primary">Bill</span></span>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-secondary rounded-full text-xs font-medium text-secondary-foreground border border-primary/10">
+              <Lock className="w-3 h-3" />
+              Privacy-First
+            </div>
+            <ThemeToggle className="static" />
           </div>
         </div>
-
-        <div className="space-y-3">
-          <h1 className="text-5xl md:text-7xl font-display font-bold text-balance leading-tight">
-            Creating your <span className="text-gradient">app</span>
-          </h1>
-          <p className="text-lg md:text-xl text-muted-foreground max-w-xl mx-auto text-pretty">
-            Your application would be ready soon.
+      </header>
+      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 w-full">
+        {step === 'gate' && (
+          <DisclaimerGate onAccept={() => setStep('input')} />
+        )}
+        {step === 'input' && (
+          <div className="space-y-12">
+            <div className="text-center space-y-4 max-w-2xl mx-auto">
+              <h1 className="text-4xl md:text-5xl font-bold tracking-tight">
+                Demystify Your <span className="text-primary">Medical Bill</span>
+              </h1>
+              <p className="text-lg text-muted-foreground">
+                Understand codes, compare with Medicare benchmarks, and protect your privacy—all without your data ever leaving your browser.
+              </p>
+            </div>
+            <UploadZone 
+              onFileUpload={handleFileUpload} 
+              onTextSubmit={handleTextSubmit} 
+              isLoading={false} 
+            />
+            <div className="grid sm:grid-cols-3 gap-8 pt-8 border-t border-muted">
+               <FeatureCard 
+                  icon={<Lock className="text-primary" />} 
+                  title="Zero Data Retention" 
+                  desc="Nothing is saved. Everything is wiped once you close this tab." 
+               />
+               <FeatureCard 
+                  icon={<FileSearch className="text-primary" />} 
+                  title="Smart Redaction" 
+                  desc="Automatically scrubs PII like SSNs and names from your documents." 
+               />
+               <FeatureCard 
+                  icon={<CheckCircle2 className="text-primary" />} 
+                  title="Benchmark Comparison" 
+                  desc="Compares your charges against national Medicare averages." 
+               />
+            </div>
+          </div>
+        )}
+        {step === 'processing' && (
+          <div className="flex flex-col items-center justify-center min-h-[50vh] space-y-6 max-w-md mx-auto">
+            <div className="w-full space-y-2">
+              <div className="flex justify-between text-sm font-medium">
+                <span>Analyzing document...</span>
+                <span>{Math.round(progress)}%</span>
+              </div>
+              <Progress value={progress} className="h-3" />
+            </div>
+            <p className="text-center text-muted-foreground animate-pulse">
+              Running OCR and PII sanitization algorithms locally in your browser memory.
+            </p>
+          </div>
+        )}
+        {step === 'results' && analysis && (
+          <AnalysisReport data={analysis} onReset={reset} />
+        )}
+      </main>
+      <footer className="border-t py-8 bg-muted/30">
+        <div className="max-w-7xl mx-auto px-4 text-center space-y-2">
+          <p className="text-sm text-muted-foreground">
+            &copy; {new Date().getFullYear()} ClarifyBill. Educational purpose only.
+          </p>
+          <p className="text-[10px] text-muted-foreground/60 max-w-xl mx-auto uppercase tracking-wider">
+            No server-side processing • Client-side encryption • Open source core
           </p>
         </div>
-
-        {HAS_TEMPLATE_DEMO ? (
-          <div className="max-w-5xl mx-auto text-left">
-            <TemplateDemo />
-          </div>
-        ) : (
-          <>
-            <div className="flex justify-center gap-4">
-              <Button
-                size="lg"
-                onClick={onPleaseWait}
-                className="btn-gradient px-8 py-4 text-lg font-semibold hover:-translate-y-0.5 transition-all duration-200"
-                aria-live="polite"
-              >
-                Please Wait
-              </Button>
-            </div>
-
-            <div className="flex items-center justify-center gap-6 text-sm text-muted-foreground">
-              <div>
-                Time elapsed:{' '}
-                <span className="font-medium tabular-nums text-foreground">{formatted}</span>
-              </div>
-              <div>
-                Coins:{' '}
-                <span className="font-medium tabular-nums text-foreground">{coins}</span>
-              </div>
-            </div>
-
-            <div className="flex justify-center gap-2">
-              <Button variant="outline" size="sm" onClick={onReset}>
-                Reset
-              </Button>
-              <Button variant="outline" size="sm" onClick={onAddCoin}>
-                Add Coin
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-
-      <footer className="absolute bottom-8 text-center text-muted-foreground/80">
-        <p>Powered by Cloudflare</p>
       </footer>
-
-      <Toaster richColors closeButton />
+      <Toaster richColors position="top-center" />
     </div>
-  )
+  );
+}
+function FeatureCard({ icon, title, desc }: { icon: React.ReactNode, title: string, desc: string }) {
+  return (
+    <div className="space-y-3">
+      <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
+        {icon}
+      </div>
+      <h3 className="font-bold text-lg">{title}</h3>
+      <p className="text-sm text-muted-foreground leading-relaxed">{desc}</p>
+    </div>
+  );
 }
