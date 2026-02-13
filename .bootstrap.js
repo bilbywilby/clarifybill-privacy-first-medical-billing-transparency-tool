@@ -80,7 +80,8 @@ function runSetupCommands() {
     const commands = [
     "bun add tesseract.js@^5.1.1",
     "bun add react-dropzone@^14.2.3",
-    "bun add jspdf@^2.5.1"
+    "bun add jspdf@^2.5.1",
+    "bun add pdfjs-dist@^4.0.379"
 ];
     
     if (commands.length === 0) {
