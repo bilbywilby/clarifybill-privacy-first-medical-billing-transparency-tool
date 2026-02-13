@@ -10,26 +10,47 @@ export interface BenchmarkItem {
   description: string;
   avgCost: number;
   paMarketplaceAvg?: number;
+  range?: [number, number]; // [Low, High]
 }
 export const MEDICARE_REFERENCE: BenchmarkItem[] = [
-  { code: '99213', description: 'Office outpatient visit, 20-29 min', avgCost: 92.00, paMarketplaceAvg: 115.00 },
-  { code: '99214', description: 'Office outpatient visit, 30-39 min', avgCost: 128.00, paMarketplaceAvg: 160.00 },
-  { code: '99215', description: 'Office outpatient visit, 40-54 min', avgCost: 182.00, paMarketplaceAvg: 225.00 },
-  { code: '99203', description: 'Office new patient visit, 30-44 min', avgCost: 115.00, paMarketplaceAvg: 145.00 },
-  { code: '99283', description: 'Emergency dept visit, moderate severity', avgCost: 75.50, paMarketplaceAvg: 340.00 },
-  { code: '99284', description: 'Emergency dept visit, high severity', avgCost: 125.00, paMarketplaceAvg: 580.00 },
-  { code: '99285', description: 'Emergency dept visit, critically ill', avgCost: 220.00, paMarketplaceAvg: 950.00 },
-  { code: '80048', description: 'Basic metabolic panel', avgCost: 11.50, paMarketplaceAvg: 45.00 },
-  { code: '80053', description: 'Comprehensive metabolic panel', avgCost: 14.50, paMarketplaceAvg: 62.00 },
-  { code: '85025', description: 'Complete blood count (CBC)', avgCost: 10.75, paMarketplaceAvg: 38.00 },
-  { code: '71045', description: 'X-ray exam chest, 1 view', avgCost: 25.00, paMarketplaceAvg: 95.00 },
-  { code: '70450', description: 'CT Head/Brain without contrast', avgCost: 165.00, paMarketplaceAvg: 480.00 },
-  { code: '74177', description: 'CT Abdomen & Pelvis with contrast', avgCost: 285.00, paMarketplaceAvg: 890.00 },
-  { code: '72141', description: 'MRI Lumbar Spine without contrast', avgCost: 245.00, paMarketplaceAvg: 720.00 },
-  { code: '45378', description: 'Diagnostic Colonoscopy', avgCost: 380.00, paMarketplaceAvg: 1250.00 },
-  { code: '93000', description: 'Electrocardiogram (EKG)', avgCost: 18.00, paMarketplaceAvg: 55.00 },
-  { code: '36415', description: 'Routine venipuncture (blood draw)', avgCost: 3.00, paMarketplaceAvg: 15.00 },
+  // E/M Visits (2024-25 Pricing)
+  { code: '99213', description: 'Office visit, established, 20-29 min', avgCost: 92.50, paMarketplaceAvg: 115.00, range: [85, 140] },
+  { code: '99214', description: 'Office visit, established, 30-39 min', avgCost: 129.00, paMarketplaceAvg: 165.00, range: [120, 195] },
+  { code: '99215', description: 'Office visit, established, 40-54 min', avgCost: 183.00, paMarketplaceAvg: 235.00, range: [170, 280] },
+  { code: '99203', description: 'Office visit, new patient, 30-44 min', avgCost: 116.00, paMarketplaceAvg: 148.00, range: [100, 180] },
+  { code: '99204', description: 'Office visit, new patient, 45-59 min', avgCost: 168.00, paMarketplaceAvg: 210.00, range: [150, 260] },
+  // Emergency (Often highly variable)
+  { code: '99283', description: 'ER visit, moderate severity', avgCost: 76.00, paMarketplaceAvg: 380.00, range: [250, 650] },
+  { code: '99284', description: 'ER visit, high severity', avgCost: 126.00, paMarketplaceAvg: 620.00, range: [450, 950] },
+  { code: '99285', description: 'ER visit, critically ill/high complexity', avgCost: 221.00, paMarketplaceAvg: 980.00, range: [750, 2200] },
+  // Laboratory Panels
+  { code: '80048', description: 'Basic Metabolic Panel', avgCost: 11.60, paMarketplaceAvg: 48.00, range: [35, 95] },
+  { code: '80053', description: 'Comprehensive Metabolic Panel', avgCost: 14.65, paMarketplaceAvg: 65.00, range: [45, 140] },
+  { code: '85025', description: 'Complete Blood Count (CBC)', avgCost: 10.80, paMarketplaceAvg: 42.00, range: [25, 85] },
+  // Imaging
+  { code: '71045', description: 'X-ray chest, 1 view', avgCost: 26.00, paMarketplaceAvg: 110.00, range: [80, 220] },
+  { code: '70450', description: 'CT Head/Brain w/o contrast', avgCost: 168.00, paMarketplaceAvg: 495.00, range: [350, 850] },
+  { code: '74177', description: 'CT Abdomen & Pelvis w/ contrast', avgCost: 288.00, paMarketplaceAvg: 920.00, range: [650, 1600] },
+  { code: '72141', description: 'MRI Lumbar Spine w/o contrast', avgCost: 248.00, paMarketplaceAvg: 750.00, range: [550, 1400] },
+  // Surgery/Procedures
+  { code: '45378', description: 'Diagnostic Colonoscopy', avgCost: 385.00, paMarketplaceAvg: 1350.00, range: [950, 2800] },
+  { code: '93000', description: 'Electrocardiogram (EKG)', avgCost: 18.50, paMarketplaceAvg: 62.00, range: [45, 120] },
+  { code: '36415', description: 'Routine venipuncture', avgCost: 3.00, paMarketplaceAvg: 18.00, range: [10, 55] },
 ];
+export const CODE_PATTERNS = {
+  CPT: /\b\d{5}\b/g,
+  ICD10: /\b[A-TV-Z][0-9][A-Z0-9](\.[A-Z0-9]{1,4})?\b/g,
+  NPI: /\b\d{10}\b/g,
+  AMOUNT: /\$?\b\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/g,
+  DATE: /\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g,
+};
+export const REDACTION_PATTERNS = {
+  PHONE: /\b(?:\+?1[-. ]?)?\(?([2-9][0-8][0-9])\)?[-. ]?([2-9][0-9]{2})[-. ]?([0-9]{4})\b/g,
+  EMAIL: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+  SSN: /\b\d{3}-\d{2}-\d{4}\b/g,
+  MEMBER_ID: /\b(?:ID|MEMBER|CLAIM|MRN)[:\s]*([A-Z0-9-]{6,20})\b/gi,
+  ADDRESS: /\b\d+\s[A-Z][a-zA-Z]+\s(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr)\b/gi,
+};
 export interface AnalysisFinding {
   code: string;
   foundDescription: string;
@@ -38,6 +59,7 @@ export interface AnalysisFinding {
   chargedAmount: number;
   diffPercent: number;
   isAnomaly: boolean;
+  isOutOfRange: boolean;
   regulatoryAdvice?: string;
 }
 export interface AnalysisResult {
@@ -52,16 +74,17 @@ export interface AnalysisResult {
 }
 export function redactPII(text: string): string {
   let redacted = text;
-  redacted = redacted.replace(/\b[A-Z]{4}-\d{9}\b/g, '[SERFF ID REDACTED]');
-  redacted = redacted.replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[SSN REDACTED]');
-  redacted = redacted.replace(/\b(?:\d[ -]*?){13,16}\b/g, '[CARD REDACTED]');
-  redacted = redacted.replace(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g, '[DATE REDACTED]');
+  // Apply static redaction tags
+  redacted = redacted.replace(REDACTION_PATTERNS.SSN, '[SSN REDACTED]');
+  redacted = redacted.replace(REDACTION_PATTERNS.PHONE, '[PHONE REDACTED]');
+  redacted = redacted.replace(REDACTION_PATTERNS.EMAIL, '[EMAIL REDACTED]');
+  redacted = redacted.replace(REDACTION_PATTERNS.ADDRESS, '[ADDRESS REDACTED]');
+  redacted = redacted.replace(REDACTION_PATTERNS.MEMBER_ID, (match) => match.split(':')[0] + ': [ID REDACTED]');
+  // Names (Heuristic: Uppercase Word sequences)
   redacted = redacted.replace(/\b[A-Z][a-z]+ [A-Z][a-z]+\b/g, '[NAME REDACTED]');
-  redacted = redacted.replace(/\b\d+\s[A-Z][a-zA-Z]+\s(Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr)\b/gi, '[ADDRESS REDACTED]');
-  redacted = redacted.replace(/(Patient|Member|MRN|Claim)\s*ID:\s*[\w-]+/gi, '[ID REDACTED]');
-  redacted = redacted.replace(/\b\d{10}\b/g, '[NPI REDACTED]');
-  redacted = redacted.replace(/\b\d{9}\b/g, '[TAX ID REDACTED]'); // Add TIN
-  redacted = redacted.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[EMAIL REDACTED]');
+  // NPI & Tax ID
+  redacted = redacted.replace(/\b\d{10}\b/g, '[NPI/ID REDACTED]');
+  redacted = redacted.replace(/\b\d{9}\b/g, '[TAX ID REDACTED]');
   return redacted;
 }
 async function generateReportHash(text: string): Promise<string> {
@@ -90,7 +113,13 @@ export async function analyzeCharges(redactedText: string, jurisdiction: 'US' | 
           ? benchmark.paMarketplaceAvg
           : (benchmark?.avgCost || 0);
         const diff = refCost > 0 ? ((charged - refCost) / refCost) * 100 : 0;
-        const isAnomaly = jurisdiction === 'PA' && diff > 20;
+        // Out of range check using [Low, High]
+        let isOutOfRange = false;
+        if (benchmark?.range) {
+          const highBound = jurisdiction === 'PA' ? benchmark.range[1] * 1.5 : benchmark.range[1];
+          if (charged > highBound) isOutOfRange = true;
+        }
+        const isAnomaly = (jurisdiction === 'PA' && diff > 20) || isOutOfRange;
         findings.push({
           code,
           foundDescription: benchmark ? benchmark.description : 'Uncategorized Procedure',
@@ -99,14 +128,15 @@ export async function analyzeCharges(redactedText: string, jurisdiction: 'US' | 
           chargedAmount: charged,
           diffPercent: isFinite(diff) ? diff : 0,
           isAnomaly,
-          regulatoryAdvice: isAnomaly ? PA_PID_ADVICE : undefined
+          isOutOfRange,
+          regulatoryAdvice: isAnomaly ? (jurisdiction === 'PA' ? PA_PID_ADVICE : 'High variance detected.') : undefined
         });
         totalCharged += charged;
         totalBenchmark += refCost;
       }
     }
   });
-  const violations = evaluateRules(findings);
+  const violations = evaluateRules(findings, jurisdiction, redactedText);
   const auditScore = calculateAuditScore(findings, violations);
   const reportHash = await generateReportHash(redactedText + findings.length);
   return {
