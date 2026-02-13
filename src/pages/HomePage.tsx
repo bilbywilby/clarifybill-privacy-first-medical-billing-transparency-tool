@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, Lock, FileSearch, CheckCircle2 } from 'lucide-react';
+import { Shield, Lock, FileSearch, CheckCircle2, FileText } from 'lucide-react';
 import { DisclaimerGate } from '@/components/DisclaimerGate';
 import { UploadZone } from '@/components/UploadZone';
 import { AnalysisReport } from '@/components/AnalysisReport';
@@ -8,6 +8,7 @@ import { Toaster, toast } from '@/components/ui/sonner';
 import { Progress } from '@/components/ui/progress';
 import { redactPII, analyzeCharges, AnalysisResult } from '@/lib/privacy-engine';
 import { extractTextFromImage } from '@/lib/ocr-service';
+import { extractTextFromPDF } from '@/lib/pdf-service';
 type AppStep = 'gate' | 'input' | 'processing' | 'results';
 export function HomePage() {
   const [step, setStep] = useState<AppStep>('gate');
@@ -16,14 +17,22 @@ export function HomePage() {
   const handleFileUpload = async (file: File) => {
     setStep('processing');
     setProgress(0);
+    let rawText = '';
     try {
-      const rawText = await extractTextFromImage(file, (p) => setProgress(p * 100));
+      if (file.type === 'application/pdf') {
+        rawText = await extractTextFromPDF(file, (p) => setProgress(p * 100));
+      } else {
+        rawText = await extractTextFromImage(file, (p) => setProgress(p * 100));
+      }
       const redacted = redactPII(rawText);
       const results = analyzeCharges(redacted);
+      // Memory cleanup: explicitly null rawText variable
+      rawText = ''; 
       setAnalysis(results);
       setStep('results');
       toast.success('Analysis complete');
     } catch (error) {
+      console.error(error);
       toast.error('Processing failed', {
         description: error instanceof Error ? error.message : 'Unknown error'
       });
@@ -37,8 +46,8 @@ export function HomePage() {
       const redacted = redactPII(text);
       setProgress(60);
       const results = analyzeCharges(redacted);
-      setAnalysis(results);
       setProgress(100);
+      setAnalysis(results);
       setStep('results');
       toast.success('Analysis complete');
     }, 600);
@@ -78,29 +87,29 @@ export function HomePage() {
                 Demystify Your <span className="text-primary">Medical Bill</span>
               </h1>
               <p className="text-lg text-muted-foreground">
-                Understand codes, compare with Medicare benchmarks, and protect your privacy—all without your data ever leaving your browser.
+                Understand codes, compare with Medicare benchmarks, and protect your privacy—now supporting PDFs and electronic EOBs.
               </p>
             </div>
-            <UploadZone 
-              onFileUpload={handleFileUpload} 
-              onTextSubmit={handleTextSubmit} 
-              isLoading={false} 
+            <UploadZone
+              onFileUpload={handleFileUpload}
+              onTextSubmit={handleTextSubmit}
+              isLoading={false}
             />
             <div className="grid sm:grid-cols-3 gap-8 pt-8 border-t border-muted">
-               <FeatureCard 
-                  icon={<Lock className="text-primary" />} 
-                  title="Zero Data Retention" 
-                  desc="Nothing is saved. Everything is wiped once you close this tab." 
+               <FeatureCard
+                  icon={<Lock className="text-primary" />}
+                  title="Zero Data Retention"
+                  desc="Nothing is saved. Everything is wiped once you close this tab."
                />
-               <FeatureCard 
-                  icon={<FileSearch className="text-primary" />} 
-                  title="Smart Redaction" 
-                  desc="Automatically scrubs PII like SSNs and names from your documents." 
+               <FeatureCard
+                  icon={<FileSearch className="text-primary" />}
+                  title="Fuzzy Matching"
+                  desc="Handles OCR errors and misread characters to identify codes accurately."
                />
-               <FeatureCard 
-                  icon={<CheckCircle2 className="text-primary" />} 
-                  title="Benchmark Comparison" 
-                  desc="Compares your charges against national Medicare averages." 
+               <FeatureCard
+                  icon={<FileText className="text-primary" />}
+                  title="PDF & EOB Support"
+                  desc="Easily process digital Explanation of Benefits documents."
                />
             </div>
           </div>
@@ -129,7 +138,7 @@ export function HomePage() {
             &copy; {new Date().getFullYear()} ClarifyBill. Educational purpose only.
           </p>
           <p className="text-[10px] text-muted-foreground/60 max-w-xl mx-auto uppercase tracking-wider">
-            No server-side processing • Client-side encryption • Open source core
+            No server-side processing • Client-side encryption • Zero Persistence
           </p>
         </div>
       </footer>

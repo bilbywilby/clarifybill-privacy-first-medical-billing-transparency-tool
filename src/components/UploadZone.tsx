@@ -4,25 +4,39 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Upload, FileText, Clipboard, AlertCircle, Loader2 } from 'lucide-react';
+import { Upload, FileText, Clipboard, AlertCircle, Loader2, FileType } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 interface UploadZoneProps {
   onFileUpload: (file: File) => void;
   onTextSubmit: (text: string) => void;
   isLoading: boolean;
 }
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZoneProps) {
   const [pastedText, setPastedText] = useState('');
-  const onDrop = useCallback((acceptedFiles: File[]) => {
+  const onDrop = useCallback((acceptedFiles: File[], fileRejections: any[]) => {
+    if (fileRejections.length > 0) {
+      const rejection = fileRejections[0];
+      if (rejection.file.size > MAX_FILE_SIZE) {
+        toast.error('File too large', { description: 'Maximum file size is 10MB.' });
+      } else {
+        toast.error('Invalid file type', { description: 'Please upload a PDF or an Image (JPEG/PNG).' });
+      }
+      return;
+    }
     if (acceptedFiles.length > 0) {
       onFileUpload(acceptedFiles[0]);
     }
   }, [onFileUpload]);
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: { 'image/*': ['.jpeg', '.jpg', '.png'] },
+    accept: { 
+      'image/*': ['.jpeg', '.jpg', '.png'],
+      'application/pdf': ['.pdf']
+    },
     maxFiles: 1,
-    maxSize: 10 * 1024 * 1024, // 10MB
+    maxSize: MAX_FILE_SIZE,
     disabled: isLoading
   });
   return (
@@ -30,7 +44,7 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
       <Tabs defaultValue="upload" className="w-full">
         <TabsList className="grid w-full grid-cols-2 mb-8">
           <TabsTrigger value="upload" className="gap-2">
-            <Upload className="w-4 h-4" /> Upload Bill
+            <Upload className="w-4 h-4" /> Upload Document
           </TabsTrigger>
           <TabsTrigger value="text" className="gap-2">
             <Clipboard className="w-4 h-4" /> Paste Text
@@ -51,15 +65,15 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
                 {isLoading ? (
                   <Loader2 className="w-8 h-8 text-primary animate-spin" />
                 ) : (
-                  <Upload className="w-8 h-8 text-primary" />
+                  <FileType className="w-8 h-8 text-primary" />
                 )}
               </div>
               <div className="space-y-2">
                 <p className="text-xl font-semibold">
-                  {isLoading ? "Processing Document..." : "Drop your medical bill here"}
+                  {isLoading ? "Analyzing Document..." : "Drop your Bill or EOB here"}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Support JPEG, PNG (Max 10MB)
+                  Support PDF, JPEG, PNG (Max 10MB)
                 </p>
               </div>
               {!isLoading && (
@@ -74,14 +88,14 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
           <Card className="border-muted-foreground/20">
             <CardContent className="pt-6 space-y-4">
               <Textarea
-                placeholder="Paste the line items from your digital bill here (e.g., '99213 - Office Visit $150')..."
+                placeholder="Paste the line items from your digital bill or portal here..."
                 className="min-h-[250px] resize-none focus-visible:ring-primary"
                 value={pastedText}
                 onChange={(e) => setPastedText(e.target.value)}
                 disabled={isLoading}
               />
               <div className="flex justify-end">
-                <Button 
+                <Button
                   onClick={() => onTextSubmit(pastedText)}
                   disabled={!pastedText.trim() || isLoading}
                   className="gap-2"
@@ -95,7 +109,7 @@ export function UploadZone({ onFileUpload, onTextSubmit, isLoading }: UploadZone
       </Tabs>
       <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
         <AlertCircle className="w-3 h-3" />
-        OCR results are better with high-contrast, well-lit photos.
+        Processing happens 100% on your device. PDFs often yield more accurate results than photos.
       </div>
     </div>
   );
