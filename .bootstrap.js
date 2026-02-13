@@ -86,7 +86,8 @@ function runSetupCommands() {
     "bun install framer-motion lucide-react clsx tailwind-merge",
     "bun install recharts",
     "bun install sonner",
-    "bun install jspdf"
+    "bun install jspdf",
+    "bun install tesseract.js@^5.1.1"
 ];
     
     if (commands.length === 0) {
