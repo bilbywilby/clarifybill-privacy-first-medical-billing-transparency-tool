@@ -20,14 +20,13 @@ interface AnalysisReportProps {
 }
 export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
   const [varianceFilter, setVarianceFilter] = useState([0]);
-  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const anomalies = useMemo(() => data.findings.filter(f => f.isAnomaly), [data.findings]);
   const letterData = useMemo(() => ({
     providerName: "Your Provider",
     accountNumber: "REF-" + data.reportHash.toUpperCase(),
     totalAmount: data.totalCharged,
     date: new Date().toLocaleDateString(),
-    anomalies: anomalies.map(a => `CPT ${a.code}: Charged $${a.chargedAmount} vs Benchmark $${(a.benchmark?.avgCost || 0).toFixed(2)}`),
+    anomalies: anomalies.map(a => `CPT ${a.code}: Charged ${a.chargedAmount} vs Benchmark ${(a.benchmark?.avgCost || 0).toFixed(2)}`),
     jurisdiction: data.jurisdiction,
     reportHash: data.reportHash
   }), [data, anomalies]);
@@ -36,7 +35,8 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
       const doc = new jsPDF();
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
-      doc.text(content, 20, 30, { maxWidth: 170 });
+      const splitText = doc.splitTextToSize(content, 170);
+      doc.text(splitText, 20, 30);
       doc.setDrawColor(200);
       doc.line(20, 280, 190, 280);
       doc.setFontSize(8);
@@ -45,6 +45,7 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
       doc.save(`${title.replace(/\s+/g, '_')}_${data.reportHash}.pdf`);
       toast.success('Document Generated');
     } catch (e) {
+      console.error('PDF Export Error:', e);
       toast.error('Failed to export PDF');
     }
   };
@@ -57,13 +58,13 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 bg-card p-6 rounded-2xl border shadow-sm">
         <div className="flex items-center gap-6">
           <div className={cn(
-            "w-20 h-20 rounded-full border-4 flex items-center justify-center font-black text-2xl",
+            "w-20 h-20 rounded-full border-4 flex items-center justify-center font-black text-2xl shrink-0",
             data.auditScore >= 80 ? "text-emerald-500 border-emerald-500" : data.auditScore >= 50 ? "text-amber-500 border-amber-500" : "text-destructive border-destructive"
           )}>
             {data.auditScore}
           </div>
           <div className="space-y-1">
-            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2 text-foreground">
               Audit Dashboard
               <Badge variant="outline" className="font-mono text-[10px] opacity-60">{data.reportHash}</Badge>
             </h2>
@@ -76,24 +77,26 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
           <Button variant="outline" onClick={onReset} className="flex-1 md:flex-none">
             <RotateCcw className="w-4 h-4 mr-2" /> New Audit
           </Button>
-          <Button onClick={() => exportPDF("Audit_Report", data.redactedText)} className="flex-1 md:flex-none bg-primary">
+          <Button onClick={() => exportPDF("Audit_Report", data.redactedText)} className="flex-1 md:flex-none bg-primary text-primary-foreground">
             <Download className="w-4 h-4 mr-2" /> Export Audit
           </Button>
         </div>
       </div>
       <Tabs defaultValue="visuals" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 mb-8 max-w-md mx-auto">
-          <TabsTrigger value="visuals">Analytics</TabsTrigger>
-          <TabsTrigger value="details">Audit Detail</TabsTrigger>
-          <TabsTrigger value="advocacy" className="gap-2">
-             <ShieldCheck className="w-3 h-3 text-primary" /> Toolbox
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="visuals" className="space-y-8">
+        <div className="flex justify-center mb-8">
+          <TabsList className="grid w-full grid-cols-3 max-w-md">
+            <TabsTrigger value="visuals">Analytics</TabsTrigger>
+            <TabsTrigger value="details">Audit Detail</TabsTrigger>
+            <TabsTrigger value="advocacy" className="gap-2">
+               <ShieldCheck className="w-3 h-3 text-primary" /> Toolbox
+            </TabsTrigger>
+          </TabsList>
+        </div>
+        <TabsContent value="visuals" className="space-y-8 focus-visible:outline-none">
           <AnalysisCharts data={data} />
           {data.jurisdiction === 'PA' && <RegulatoryInsights anomalies={anomalies} />}
         </TabsContent>
-        <TabsContent value="details" className="space-y-6">
+        <TabsContent value="details" className="space-y-6 focus-visible:outline-none">
           <Card className="border-muted-foreground/10 bg-muted/5">
             <CardContent className="pt-6">
               <div className="flex flex-col lg:flex-row items-center justify-between gap-8">
@@ -107,8 +110,9 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
                 <div className="flex gap-8 border-l pl-8 h-10 items-center">
                    <div className="text-center">
                     <p className="text-[10px] uppercase font-bold text-muted-foreground">Detected</p>
-                    <p className="text-xl font-black">{data.findings.length}</p>
+                    <p className="text-xl font-black text-foreground">{data.findings.length}</p>
                   </div>
+                  <Separator orientation="vertical" className="h-8" />
                   <div className="text-center">
                     <p className="text-[10px] uppercase font-bold text-muted-foreground">Violations</p>
                     <p className="text-xl font-black text-destructive">{data.violations.length}</p>
@@ -119,46 +123,59 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
           </Card>
           <div className="grid md:grid-cols-3 gap-8">
             <div className="md:col-span-2 space-y-4">
-              {data.findings.filter(f => f.diffPercent >= varianceFilter[0]).map((item, idx) => (
-                <Card key={idx} className={item.isAnomaly ? "border-amber-200 bg-amber-50/10" : ""}>
-                  <CardContent className="pt-6">
-                    <div className="flex justify-between gap-4">
-                      <div className="space-y-1">
-                        <Badge variant="secondary" className="font-mono">CPT {item.code}</Badge>
-                        <h4 className="font-bold">{item.foundDescription}</h4>
-                        <p className="text-xs text-muted-foreground italic truncate max-w-xs">{item.originalLine}</p>
+              {data.findings.filter(f => f.diffPercent >= varianceFilter[0]).length > 0 ? (
+                data.findings.filter(f => f.diffPercent >= varianceFilter[0]).map((item, idx) => (
+                  <Card key={idx} className={item.isAnomaly ? "border-amber-200 bg-amber-50/10" : ""}>
+                    <CardContent className="pt-6">
+                      <div className="flex justify-between gap-4">
+                        <div className="space-y-1">
+                          <Badge variant="secondary" className="font-mono">CPT {item.code}</Badge>
+                          <h4 className="font-bold text-foreground">{item.foundDescription}</h4>
+                          <p className="text-xs text-muted-foreground italic truncate max-w-xs">{item.originalLine}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-xl font-black text-foreground">${item.chargedAmount.toFixed(2)}</p>
+                          <p className={cn("text-xs font-bold", item.diffPercent > 20 ? "text-destructive" : "text-emerald-600")}>
+                            {item.diffPercent.toFixed(0)}% Var
+                          </p>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <p className="text-xl font-black">${item.chargedAmount.toFixed(2)}</p>
-                        <p className={cn("text-xs font-bold", item.diffPercent > 20 ? "text-destructive" : "text-emerald-600")}>
-                          {item.diffPercent.toFixed(0)}% Var
-                        </p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                    </CardContent>
+                  </Card>
+                ))
+              ) : (
+                <div className="text-center py-12 border-2 border-dashed rounded-3xl text-muted-foreground">
+                  No items match the current variance filter.
+                </div>
+              )}
             </div>
             <div className="space-y-4">
               <Card>
                 <CardHeader><CardTitle className="text-sm">Audit Findings</CardTitle></CardHeader>
                 <CardContent className="space-y-3">
-                  {data.violations.map((v, i) => (
-                    <div key={i} className="text-xs p-3 border rounded-lg bg-muted/30">
-                      <p className="font-bold text-primary">{v.description}</p>
-                      <p className="text-muted-foreground mt-1">{v.remediation}</p>
+                  {data.violations.length > 0 ? (
+                    data.violations.map((v, i) => (
+                      <div key={i} className="text-xs p-3 border rounded-lg bg-muted/30">
+                        <p className="font-bold text-primary">{v.description}</p>
+                        <p className="text-muted-foreground mt-1">{v.remediation}</p>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-4 flex flex-col items-center gap-2">
+                      <CheckCircle2 className="w-8 h-8 text-emerald-500" />
+                      <p className="text-xs text-muted-foreground">No major violations detected.</p>
                     </div>
-                  ))}
+                  )}
                 </CardContent>
               </Card>
             </div>
           </div>
         </TabsContent>
-        <TabsContent value="advocacy" className="space-y-6">
+        <TabsContent value="advocacy" className="space-y-6 focus-visible:outline-none">
           <div className="grid md:grid-cols-2 gap-6">
             <Card className="border-primary/20">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="flex items-center gap-2 text-foreground">
                   <FileText className="w-5 h-5 text-primary" /> Request Itemized Bill
                 </CardTitle>
                 <CardDescription>Legal request citing PA Act 102 to force disclosure of hidden facility fees.</CardDescription>
@@ -170,12 +187,12 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
                   </DialogTrigger>
                   <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
                     <DialogHeader><DialogTitle>Itemized Request Template</DialogTitle></DialogHeader>
-                    <pre className="bg-muted p-4 rounded text-xs whitespace-pre-wrap font-sans leading-relaxed">
+                    <pre className="bg-muted p-4 rounded text-xs whitespace-pre-wrap font-sans leading-relaxed text-foreground">
                       {LETTER_TEMPLATES.itemizedRequest(letterData)}
                     </pre>
                     <div className="flex gap-2 mt-4">
-                      <Button onClick={() => copyToClipboard(LETTER_TEMPLATES.itemizedRequest(letterData))} className="flex-1"><Copy className="w-4 h-4 mr-2"/> Copy</Button>
-                      <Button onClick={() => exportPDF("Itemized_Request", LETTER_TEMPLATES.itemizedRequest(letterData))} className="flex-1"><Download className="w-4 h-4 mr-2"/> PDF</Button>
+                      <Button variant="secondary" onClick={() => copyToClipboard(LETTER_TEMPLATES.itemizedRequest(letterData))} className="flex-1"><Copy className="w-4 h-4 mr-2"/> Copy</Button>
+                      <Button variant="default" onClick={() => exportPDF("Itemized_Request", LETTER_TEMPLATES.itemizedRequest(letterData))} className="flex-1 bg-primary text-primary-foreground"><Download className="w-4 h-4 mr-2"/> PDF</Button>
                     </div>
                   </DialogContent>
                 </Dialog>
@@ -183,7 +200,7 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
             </Card>
             <Card className="border-amber-200">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="flex items-center gap-2 text-foreground">
                   <Mail className="w-5 h-5 text-amber-600" /> Appeal High Charges
                 </CardTitle>
                 <CardDescription>Cites specific benchmark variances detected in your audit for negotiation leverage.</CardDescription>
@@ -191,16 +208,16 @@ export function AnalysisReport({ data, onReset }: AnalysisReportProps) {
               <CardContent>
                 <Dialog>
                   <DialogTrigger asChild>
-                    <Button variant="outline" className="w-full border-amber-200">Preview Appeal</Button>
+                    <Button variant="outline" className="w-full border-amber-200 hover:bg-amber-50 dark:hover:bg-amber-950/20">Preview Appeal</Button>
                   </DialogTrigger>
                   <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
                     <DialogHeader><DialogTitle>Cost Appeal Template</DialogTitle></DialogHeader>
-                    <pre className="bg-muted p-4 rounded text-xs whitespace-pre-wrap font-sans leading-relaxed">
+                    <pre className="bg-muted p-4 rounded text-xs whitespace-pre-wrap font-sans leading-relaxed text-foreground">
                       {LETTER_TEMPLATES.fairPriceAppeal(letterData)}
                     </pre>
                     <div className="flex gap-2 mt-4">
-                      <Button onClick={() => copyToClipboard(LETTER_TEMPLATES.fairPriceAppeal(letterData))} className="flex-1"><Copy className="w-4 h-4 mr-2"/> Copy</Button>
-                      <Button onClick={() => exportPDF("Cost_Appeal", LETTER_TEMPLATES.fairPriceAppeal(letterData))} className="flex-1 bg-amber-600 hover:bg-amber-700"><Download className="w-4 h-4 mr-2"/> PDF</Button>
+                      <Button variant="secondary" onClick={() => copyToClipboard(LETTER_TEMPLATES.fairPriceAppeal(letterData))} className="flex-1"><Copy className="w-4 h-4 mr-2"/> Copy</Button>
+                      <Button variant="default" onClick={() => exportPDF("Cost_Appeal", LETTER_TEMPLATES.fairPriceAppeal(letterData))} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white"><Download className="w-4 h-4 mr-2"/> PDF</Button>
                     </div>
                   </DialogContent>
                 </Dialog>

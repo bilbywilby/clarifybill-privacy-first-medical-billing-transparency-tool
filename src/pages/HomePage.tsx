@@ -9,6 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { redactPII, analyzeCharges, AnalysisResult } from '@/lib/privacy-engine';
 import { extractTextFromImage } from '@/lib/ocr-service';
@@ -53,6 +54,7 @@ export function HomePage() {
       setStep('results');
       toast.success('Audit Complete', { description: 'Range-based analysis and letters generated.' });
     } catch (error) {
+      console.error('Processing Error:', error);
       toast.error('Audit Failed', { description: error instanceof Error ? error.message : 'Processing Error' });
       setStep('input');
     }
@@ -78,7 +80,7 @@ export function HomePage() {
                 <Shield className="w-6 h-6" />
               </div>
               <div>
-                <h1 className="font-bold text-2xl tracking-tight leading-none">ClarifyBill</h1>
+                <h1 className="font-bold text-2xl tracking-tight leading-none text-foreground">ClarifyBill</h1>
                 <p className="text-[10px] text-muted-foreground mt-1 uppercase tracking-widest font-bold">Regulatory Compliance Suite</p>
               </div>
             </div>
@@ -103,19 +105,23 @@ export function HomePage() {
               <Sheet>
                 <SheetTrigger asChild>
                   <Button variant="ghost" size="icon" className="relative">
-                    <History className="w-5 h-5" />
+                    <History className="w-5 h-5 text-foreground/80 hover:text-foreground" />
                     {sessionHistory.length > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />}
                   </Button>
                 </SheetTrigger>
                 <SheetContent>
                   <SheetHeader><SheetTitle>Local History</SheetTitle></SheetHeader>
                   <div className="mt-8 space-y-2">
-                    {sessionHistory.map((h, i) => (
-                      <button key={i} onClick={() => { setAnalysis(h); setStep('results'); }} className="w-full text-left p-3 border rounded-lg hover:bg-muted">
-                        <p className="text-xs font-bold truncate">Audit: {h.reportHash}</p>
-                        <p className="text-[10px] text-muted-foreground">{h.findings.length} Items • {h.jurisdiction}</p>
-                      </button>
-                    ))}
+                    {sessionHistory.length > 0 ? (
+                      sessionHistory.map((h, i) => (
+                        <button key={i} onClick={() => { setAnalysis(h); setStep('results'); }} className="w-full text-left p-3 border rounded-lg hover:bg-muted transition-colors">
+                          <p className="text-xs font-bold truncate">Audit: {h.reportHash}</p>
+                          <p className="text-[10px] text-muted-foreground">{h.findings.length} Items • {h.jurisdiction}</p>
+                        </button>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground text-center py-4">No recent audits found in memory.</p>
+                    )}
                     {sessionHistory.length > 0 && (
                       <Button variant="destructive" size="sm" className="w-full mt-4" onClick={clearSession}>Wipe Memory</Button>
                     )}
@@ -133,7 +139,7 @@ export function HomePage() {
                   <Badge variant="outline" className="text-primary border-primary/20 bg-primary/5 px-4 py-1 rounded-full gap-2">
                     <Sparkles className="w-3 h-3" /> New: Automated Appeal Letter Generator
                   </Badge>
-                  <h2 className="text-4xl md:text-5xl font-black tracking-tighter">
+                  <h2 className="text-4xl md:text-5xl font-black tracking-tighter text-foreground">
                     Audit Your Medical Bill <span className="text-primary">In Private.</span>
                   </h2>
                   <p className="text-lg text-muted-foreground">Using 2024-2025 Medicare & PA-specific actuarial benchmarks. No data ever leaves your device.</p>
