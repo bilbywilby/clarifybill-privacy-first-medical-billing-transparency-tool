@@ -83,7 +83,8 @@ function runSetupCommands() {
     "bun add jspdf@^2.5.1",
     "bun add pdfjs-dist@^4.0.379",
     "bun install pdfjs-dist@^4.0.0",
-    "bun install framer-motion lucide-react clsx tailwind-merge"
+    "bun install framer-motion lucide-react clsx tailwind-merge",
+    "bun install recharts"
 ];
     
     if (commands.length === 0) {
