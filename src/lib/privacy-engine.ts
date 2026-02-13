@@ -19,7 +19,7 @@ export const MEDICARE_REFERENCE: BenchmarkItem[] = [
   { code: '99215', description: 'Office visit, established, 40-54 min', avgCost: 183.00, paMarketplaceAvg: 235.00, range: [170, 280] },
   { code: '99203', description: 'Office visit, new patient, 30-44 min', avgCost: 116.00, paMarketplaceAvg: 148.00, range: [100, 180] },
   { code: '99204', description: 'Office visit, new patient, 45-59 min', avgCost: 168.00, paMarketplaceAvg: 210.00, range: [150, 260] },
-  // Emergency (Often highly variable)
+  // Emergency
   { code: '99283', description: 'ER visit, moderate severity', avgCost: 76.00, paMarketplaceAvg: 380.00, range: [250, 650] },
   { code: '99284', description: 'ER visit, high severity', avgCost: 126.00, paMarketplaceAvg: 620.00, range: [450, 950] },
   { code: '99285', description: 'ER visit, critically ill/high complexity', avgCost: 221.00, paMarketplaceAvg: 980.00, range: [750, 2200] },
@@ -37,19 +37,16 @@ export const MEDICARE_REFERENCE: BenchmarkItem[] = [
   { code: '93000', description: 'Electrocardiogram (EKG)', avgCost: 18.50, paMarketplaceAvg: 62.00, range: [45, 120] },
   { code: '36415', description: 'Routine venipuncture', avgCost: 3.00, paMarketplaceAvg: 18.00, range: [10, 55] },
 ];
-export const CODE_PATTERNS = {
-  CPT: /\b\d{5}\b/g,
-  ICD10: /\b[A-TV-Z][0-9][A-Z0-9](\.[A-Z0-9]{1,4})?\b/g,
-  NPI: /\b\d{10}\b/g,
-  AMOUNT: /\$?\b\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/g,
-  DATE: /\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g,
-};
 export const REDACTION_PATTERNS = {
   PHONE: /\b(?:\+?1[-. ]?)?\(?([2-9][0-8][0-9])\)?[-. ]?([2-9][0-9]{2})[-. ]?([0-9]{4})\b/g,
   EMAIL: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
   SSN: /\b\d{3}-\d{2}-\d{4}\b/g,
-  MEMBER_ID: /\b(?:ID|MEMBER|CLAIM|MRN)[:\s]*([A-Z0-9-]{6,20})\b/gi,
-  ADDRESS: /\b\d+\s[A-Z][a-zA-Z]+\s(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr)\b/gi,
+  MEMBER_ID: /\b(?:ID|MEMBER|CLAIM|MRN|ACCOUNT)[:\s]*([A-Z0-9-]{6,20})\b/gi,
+  ADDRESS: /\b\d+\s[A-Z][a-zA-Z. ]+\s(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Court|Ct|Circle|Cir)\b/gi,
+  // Hardened Name Patterns (Common 'First Last', 'Last, First', and Initial variations)
+  NAME_FIRST_LAST: /\b[A-Z][a-z]+ (?:[A-Z]\. )?[A-Z][a-z]+\b/g,
+  NAME_LAST_FIRST: /\b[A-Z][A-Za-z]+, [A-Z][A-Za-z]+\b/g,
+  NAME_ALL_CAPS: /\b[A-Z]{3,} [A-Z]{3,}\b/g,
 };
 export interface AnalysisFinding {
   code: string;
@@ -79,9 +76,14 @@ export function redactPII(text: string): string {
   redacted = redacted.replace(REDACTION_PATTERNS.PHONE, '[PHONE REDACTED]');
   redacted = redacted.replace(REDACTION_PATTERNS.EMAIL, '[EMAIL REDACTED]');
   redacted = redacted.replace(REDACTION_PATTERNS.ADDRESS, '[ADDRESS REDACTED]');
-  redacted = redacted.replace(REDACTION_PATTERNS.MEMBER_ID, (match) => match.split(':')[0] + ': [ID REDACTED]');
-  // Names (Heuristic: Uppercase Word sequences)
-  redacted = redacted.replace(/\b[A-Z][a-z]+ [A-Z][a-z]+\b/g, '[NAME REDACTED]');
+  redacted = redacted.replace(REDACTION_PATTERNS.MEMBER_ID, (match) => {
+    const parts = match.split(':');
+    return (parts[0] || 'ID') + ': [ID REDACTED]';
+  });
+  // Names (Hardened Heuristics)
+  redacted = redacted.replace(REDACTION_PATTERNS.NAME_LAST_FIRST, '[NAME REDACTED]');
+  redacted = redacted.replace(REDACTION_PATTERNS.NAME_FIRST_LAST, '[NAME REDACTED]');
+  redacted = redacted.replace(REDACTION_PATTERNS.NAME_ALL_CAPS, '[NAME REDACTED]');
   // NPI & Tax ID
   redacted = redacted.replace(/\b\d{10}\b/g, '[NPI/ID REDACTED]');
   redacted = redacted.replace(/\b\d{9}\b/g, '[TAX ID REDACTED]');
@@ -94,8 +96,12 @@ async function generateReportHash(text: string): Promise<string> {
   return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 }
 function extractAmount(line: string): number {
-  const amountMatch = line.match(/\$?\b(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)\b/);
-  return amountMatch ? parseFloat(amountMatch[1].replace(/,/g, '')) || 0 : 0;
+  // Look for currency patterns first: $ followed by digits, or digits with a dot followed by exactly two digits
+  const currencyMatch = line.match(/\$\s?(\d{1,3}(?:,\d{3})*(?:\.\d{2}))/);
+  if (currencyMatch) return parseFloat(currencyMatch[1].replace(/,/g, ''));
+  const generalAmountMatch = line.match(/\b(\d{1,3}(?:,\d{3})*(?:\.\d{2}))\b/);
+  if (generalAmountMatch) return parseFloat(generalAmountMatch[1].replace(/,/g, ''));
+  return 0;
 }
 export async function analyzeCharges(redactedText: string, jurisdiction: 'US' | 'PA' = 'US'): Promise<AnalysisResult> {
   const lines = redactedText.split('\n');
@@ -103,17 +109,17 @@ export async function analyzeCharges(redactedText: string, jurisdiction: 'US' | 
   let totalCharged = 0;
   let totalBenchmark = 0;
   lines.forEach(line => {
-    const codeMatch = line.match(/\b([A-Z0-9]{5})\b/i);
+    // Only look for potential CPT codes (5 digits)
+    const codeMatch = line.match(/\b(\d{5})\b/);
     if (codeMatch) {
-      const code = codeMatch[1].toUpperCase();
+      const code = codeMatch[1];
       const benchmark = MEDICARE_REFERENCE.find(item => item.code === code) || null;
-      if (benchmark || /^\d{5}$/.test(code)) {
-        const charged = extractAmount(line);
+      const charged = extractAmount(line);
+      if (charged > 0) {
         const refCost = (jurisdiction === 'PA' && benchmark?.paMarketplaceAvg)
           ? benchmark.paMarketplaceAvg
           : (benchmark?.avgCost || 0);
         const diff = refCost > 0 ? ((charged - refCost) / refCost) * 100 : 0;
-        // Out of range check using [Low, High]
         let isOutOfRange = false;
         if (benchmark?.range) {
           const highBound = jurisdiction === 'PA' ? benchmark.range[1] * 1.5 : benchmark.range[1];
@@ -138,7 +144,7 @@ export async function analyzeCharges(redactedText: string, jurisdiction: 'US' | 
   });
   const violations = evaluateRules(findings, jurisdiction, redactedText);
   const auditScore = calculateAuditScore(findings, violations);
-  const reportHash = await generateReportHash(redactedText + findings.length);
+  const reportHash = await generateReportHash(redactedText + findings.length + jurisdiction);
   return {
     redactedText,
     findings,
